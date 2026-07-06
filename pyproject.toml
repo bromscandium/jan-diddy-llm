@@ -1,0 +1,44 @@
+[tool.poetry]
+name = "jan-diddy-llm"
+version = "0.1.0"
+description = "LLM Persona Engine + dataset tooling for the jan-diddy Telegram persona bot"
+authors = ["bromscandium"]
+readme = "README.md"
+
+[[tool.poetry.packages]]
+include = "shared"
+
+[[tool.poetry.packages]]
+include = "parsing"
+
+[[tool.poetry.packages]]
+include = "training"
+
+[[tool.poetry.packages]]
+include = "engine"
+
+[tool.poetry.dependencies]
+python = "^3.13"
+ijson = "^3.3.0"
+orjson = "^3.10.0"
+pydantic = "^2.12"
+pydantic-settings = "^2.12"
+tqdm = "^4.67.0"
+loguru = "^0.7.3"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = []
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "ruff (>=0.15.12,<0.16.0)"
+]

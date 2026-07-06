@@ -1,1 +1,10 @@
 .claude
+datasets
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.ruff_cache/
+.pytest_cache/

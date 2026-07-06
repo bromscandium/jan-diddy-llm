@@ -1,15 +1,3 @@
-"""Stream a Telegram export (`result.json`) and produce cleaned messages.
-
-Two streaming passes with ijson (the file is ~170 MB — never json.load it):
-  pass 1: collect topic roots (topic_created service messages) + the reply graph
-          (id -> reply_to). Only ints, so memory stays tiny.
-  pass 2: clean each message, resolve its topic by walking the reply chain up to a
-          topic root, write to clean/<name>.jsonl and a human-readable .log.
-
-There is no explicit thread/topic field in the export, so topic membership is
-reconstructed from the reply chain.
-"""
-
 from pathlib import Path
 
 import ijson
@@ -51,7 +39,7 @@ def _build_resolver(roots: dict[int, str], reply_map: dict[int, int]):
             if cur in roots:
                 result = roots[cur]
                 break
-            if cur in path:  # cycle guard
+            if cur in path:
                 break
             path.append(cur)
             cur = reply_map.get(cur)

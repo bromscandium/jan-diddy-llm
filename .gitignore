@@ -8,3 +8,8 @@ __pycache__/
 .env
 .ruff_cache/
 .pytest_cache/
+
+# training artifacts
+training/outputs/
+training/*.log
+*.gguf

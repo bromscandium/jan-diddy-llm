@@ -1,14 +1,3 @@
-"""Merge cleaned messages into fine-tune pairs (context -> response).
-
-- Reads every datasets/clean/*.jsonl, dedups by message id (exports overlap).
-- Groups by topic, chronological order.
-- For each message (the "response"): context = the preceding CONTEXT_WINDOW
-  messages in the same topic, plus the replied-to message if it falls outside
-  that window. This keeps pairs within a single conversation thread.
-- Writes datasets/finetune/train.jsonl (+ val.jsonl) as chat-format samples for
-  unsloth, and a combined clean_log.txt for slang analysis.
-"""
-
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
@@ -34,7 +23,7 @@ def _load_clean(clean_dir: Path) -> list[dict]:
                     continue
                 rec = orjson.loads(line)
                 if rec.get("id") is not None:
-                    records.setdefault(rec["id"], rec)  # dedup by id, keep first
+                    records.setdefault(rec["id"], rec)
     logger.info(f"{len(records)} unique messages from {len(files)} file(s)")
     return list(records.values())
 

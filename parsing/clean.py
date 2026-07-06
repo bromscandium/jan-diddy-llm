@@ -1,9 +1,3 @@
-"""Per-message cleaning/filtering rules.
-
-`clean_message` returns a lightweight cleaned record, or None if the message
-should be dropped (service events, bots, media-only, empty, links, commands).
-"""
-
 import re
 
 from parsing.text import flatten_text, has_link_entity
@@ -13,25 +7,25 @@ _URL_RE = re.compile(r"https?://", re.IGNORECASE)
 
 
 def clean_message(msg: dict, topic: str) -> dict | None:
-    if msg.get("type") != "message":  # service events (topic_created, joins, pins, migrate...)
+    if msg.get("type") != "message":
         return None
-    if msg.get("via_bot"):  # inline-bot output
+    if msg.get("via_bot"):
         return None
 
     sender = msg.get("from")
-    if not sender:  # deleted/anonymous with no name
+    if not sender:
         return None
 
     raw_text = msg.get("text", "")
-    if has_link_entity(raw_text):  # drop link messages
+    if has_link_entity(raw_text):
         return None
 
     text = flatten_text(raw_text).strip()
-    if not text:  # media-only, polls, empty
+    if not text:
         return None
-    if _URL_RE.search(text):  # bare http(s) links in plain text
+    if _URL_RE.search(text):
         return None
-    if text.startswith("/"):  # service commands
+    if text.startswith("/"):
         return None
     if len(text) < settings.MIN_MESSAGE_LEN:
         return None

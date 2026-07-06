@@ -1,11 +1,3 @@
-"""Flatten the Telegram export `text` field.
-
-In the export `text` is either a plain string, or a list mixing plain strings and
-entity objects like {"type": "link", "text": "..."} (when the message contains
-links, mentions, custom emoji, formatting, etc.). We join everything into one
-plain string, and expose a helper to detect link entities for filtering.
-"""
-
 LINK_ENTITY_TYPES = {"link", "text_link"}
 
 

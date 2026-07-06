@@ -1,0 +1,12 @@
+datasets/
+training/
+parsing/
+.venv/
+**/.venv/
+**/__pycache__/
+.git/
+.ruff_cache/
+.pytest_cache/
+*.log
+*.gguf
+.env

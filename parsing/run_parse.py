@@ -1,8 +1,3 @@
-"""Parse every raw export in datasets/dirty/ into datasets/clean/<name>_vN.jsonl.
-
-Usage: poetry run python -m parsing.run_parse
-"""
-
 from pathlib import Path
 
 from parsing.parse_export import parse_export

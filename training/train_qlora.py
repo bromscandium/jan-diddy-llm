@@ -53,8 +53,8 @@ def main() -> None:
     )
 
     dataset = load_dataset("json", data_files=TRAIN_FILE, split="train")
-    if MAX_SAMPLES:
-        dataset = dataset.select(range(min(MAX_SAMPLES, len(dataset))))
+    if MAX_SAMPLES and MAX_SAMPLES < len(dataset):
+        dataset = dataset.shuffle(seed=3407).select(range(MAX_SAMPLES))
 
     def to_text(example: dict) -> dict:
         messages = _fold_system(example["messages"])

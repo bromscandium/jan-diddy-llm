@@ -11,5 +11,20 @@ __pycache__/
 
 # training artifacts
 training/outputs/
+training/outputs*/
+training/**/checkpoint-*/
+checkpoint-*/
 training/*.log
 *.gguf
+*.safetensors
+
+# logs, runtime, backups
+*.log
+*.log.bak*
+*.pid
+
+# unsloth auto-generated patched layers (regenerated every run)
+unsloth_compiled_cache/
+
+# generated eval output (contains private chat data)
+eval/review.jsonl

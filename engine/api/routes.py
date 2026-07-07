@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from engine.config import settings
 from engine.generation.backends import get_backend
@@ -9,15 +11,24 @@ from engine.schemas import GenerateRequest, GenerateResponse
 router = APIRouter()
 
 
+async def verify_secret(x_engine_secret: str | None = Header(default=None)) -> None:
+    if not settings.ENGINE_SECRET:
+        return
+    if not x_engine_secret or not secrets.compare_digest(x_engine_secret, settings.ENGINE_SECRET):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid or missing engine secret")
+
+
 @router.get("/health")
 async def health() -> dict:
     return {"status": "ok", "backend": settings.MODEL_BACKEND, "model": settings.OLLAMA_MODEL}
 
 
-@router.post("/v1/generate-reply", response_model=GenerateResponse)
+@router.post("/v1/generate-reply", response_model=GenerateResponse, dependencies=[Depends(verify_secret)])
 async def generate_reply(req: GenerateRequest) -> GenerateResponse:
-    messages = req.messages[-settings.MAX_CONTEXT_MESSAGES:]
-    examples = await fetch_examples(req.chat_id, settings.RAG_TOP_K)
-    prompt = build_prompt(messages, examples)
+    messages = req.messages[-settings.CONTEXT_MESSAGES:]
+    query = "\n".join(f"{m.username}: {m.text}" for m in messages)
+    target_username = req.target.username if req.target else None
+    examples = await fetch_examples(req.chat_id, settings.RAG_TOP_K, query, target_username)
+    prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples)
     reply = await get_backend().generate(prompt)
     return GenerateResponse(reply=reply)

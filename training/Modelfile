@@ -1,0 +1,16 @@
+# jan-diddy — fine-tuned Gemma-3-4B persona model for Ollama.
+# Build:  cd training && ollama create jan-diddy -f Modelfile
+# The FROM path is relative to this Modelfile's directory.
+FROM /home/bromscandium/Repositories/jan-diddy-llm/training/outputs/gguf/model-q4_k_m.gguf
+
+# Gemma-3 chat template. The engine sends a single user turn (persona is already
+# folded into the prompt), which matches how the model was fine-tuned.
+TEMPLATE """{{- range .Messages }}<start_of_turn>{{ if eq .Role "user" }}user{{ else }}model{{ end }}
+{{ .Content }}<end_of_turn>
+{{ end }}<start_of_turn>model
+"""
+
+PARAMETER stop "<end_of_turn>"
+PARAMETER stop "<start_of_turn>"
+PARAMETER temperature 0.9
+PARAMETER num_predict 128

@@ -14,11 +14,21 @@ class EngineSettings(BaseSettings):
     DATABASE_URL: str | None = None
     RAG_ENABLED: bool = False
     RAG_TOP_K: int = 4
+    RAG_CANDIDATES: int = 50
+    RAG_MIN_SIM: float = 0.35
+    RAG_BACKFILL: int = 5
+    EMBED_MODEL: str = "bge-m3"
 
     MAX_CONTEXT_MESSAGES: int = 100
-    MAX_REPLY_TOKENS: int = 128
-    TEMPERATURE: float = 0.9
+    CONTEXT_MESSAGES: int = 8
+    MAX_REPLY_TOKENS: int = 64
+    TEMPERATURE: float = 0.7
+    TOP_P: float = 0.9
+    TOP_K: int = 40
+    REPEAT_PENALTY: float = 1.3
     REQUEST_TIMEOUT: float = 120.0
+
+    ENGINE_SECRET: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -87,13 +87,29 @@ def main() -> None:
             report_to="none",
         ),
     )
-    trainer.train()
+    resume = os.environ.get("RESUME_FROM_CHECKPOINT", "")
+    if resume in ("1", "true", "auto"):
+        trainer.train(resume_from_checkpoint=True)
+    elif resume:
+        trainer.train(resume_from_checkpoint=resume)
+    else:
+        trainer.train()
 
     model.save_pretrained(os.path.join(OUTPUT_DIR, "lora"))
     tokenizer.save_pretrained(os.path.join(OUTPUT_DIR, "lora"))
 
-    if os.environ.get("EXPORT_GGUF", "1") == "1":
-        model.save_pretrained_gguf(os.path.join(OUTPUT_DIR, "gguf"), tokenizer, quantization_method=GGUF_QUANT)
+    # Merge LoRA into a 16-bit HF model. This is the reliable half of the export
+    # and the input that export_gguf.sh consumes. We deliberately do NOT run the
+    # in-process GGUF conversion here: on low-RAM machines (e.g. 10 GB) it OOM-kills
+    # during the bf16 conversion. Run training/export_gguf.sh separately instead.
+    merged_dir = os.path.join(OUTPUT_DIR, "gguf")
+    if os.environ.get("MERGE_16BIT", "1") == "1":
+        model.save_pretrained_merged(merged_dir, tokenizer, save_method="merged_16bit")
+        print(f"Merged 16-bit model saved to {merged_dir}")
+        print(f"Now run:  training/export_gguf.sh  (converts -> GGUF {GGUF_QUANT})")
+
+    if os.environ.get("EXPORT_GGUF", "0") == "1":
+        model.save_pretrained_gguf(merged_dir, tokenizer, quantization_method=GGUF_QUANT)
 
 
 if __name__ == "__main__":

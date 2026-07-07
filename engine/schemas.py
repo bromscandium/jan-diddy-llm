@@ -7,10 +7,18 @@ class ChatMessage(BaseModel):
     ts: int | None = None
 
 
+class ReplyTarget(BaseModel):
+    user_id: int | None = None
+    username: str
+    text: str
+
+
 class GenerateRequest(BaseModel):
     messages: list[ChatMessage]
     chat_id: int | None = None
     thread_id: int | None = None
+    mode: str = "spontaneous"
+    target: ReplyTarget | None = None
 
 
 class GenerateResponse(BaseModel):

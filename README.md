@@ -1,7 +1,7 @@
 # jan-diddy-llm
 
 LLM Persona Engine + dataset tooling for the **jan-diddy** Telegram persona bot.
-The bot (`../jan-diddy-2.0`) is a passive listener; this repo turns real chat logs
+The bot (`../jan-diddy`) is a passive listener; this repo turns real chat logs
 into a fine-tuned persona model and serves it over HTTP.
 
 See the full plan in `~/.claude/plans/compiled-exploring-finch.md`.

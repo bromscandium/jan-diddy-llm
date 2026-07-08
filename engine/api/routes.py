@@ -6,6 +6,7 @@ from engine.config import settings
 from engine.generation.backends import get_backend
 from engine.generation.prompt import build_prompt
 from engine.generation.rag import fetch_examples
+from engine.generation.tuning import pick_temperature
 from engine.schemas import GenerateRequest, GenerateResponse
 
 router = APIRouter()
@@ -30,5 +31,6 @@ async def generate_reply(req: GenerateRequest) -> GenerateResponse:
     target_username = req.target.username if req.target else None
     examples = await fetch_examples(req.chat_id, settings.RAG_TOP_K, query, target_username)
     prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples)
-    reply = await get_backend().generate(prompt)
+    temperature = pick_temperature(messages)
+    reply = await get_backend().generate(prompt, temperature)
     return GenerateResponse(reply=reply)

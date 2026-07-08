@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
@@ -8,6 +9,19 @@ from tqdm import tqdm
 from shared.config import settings
 from shared.logger import logger
 from shared.persona import SYSTEM_PROMPT
+
+MIN_TARGET_LEN = 10
+MAX_TARGET_LEN = 280
+_ONLY_SYMBOLS = re.compile(r"^[\W\d_]+$")
+
+
+def _keep_target(text: str) -> bool:
+    t = text.strip()
+    if len(t) < MIN_TARGET_LEN or len(t) > MAX_TARGET_LEN:
+        return False
+    if _ONLY_SYMBOLS.match(t):
+        return False
+    return True
 
 
 def _load_clean(clean_dir: Path) -> list[dict]:
@@ -66,6 +80,8 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
     log_path = out_dir / "clean_log.txt"
 
     n_train = n_val = 0
+    n_dropped = n_dup = 0
+    seen: set[int] = set()
     ctx_sizes: list[int] = []
 
     with (
@@ -81,10 +97,19 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                 context = _build_context(m, msgs, i, by_id)
                 if not context:
                     continue
+                if not _keep_target(m["text"]):
+                    n_dropped += 1
+                    continue
+                ctx_text = "\n".join(_fmt(c) for c in context)
+                key = hash((ctx_text, m["text"]))
+                if key in seen:
+                    n_dup += 1
+                    continue
+                seen.add(key)
                 sample = {
                     "messages": [
                         {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": "\n".join(_fmt(c) for c in context)},
+                        {"role": "user", "content": ctx_text},
                         {"role": "assistant", "content": m["text"]},
                     ]
                 }
@@ -99,6 +124,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
 
     total = n_train + n_val
     logger.info(f"pairs: {total} (train {n_train}, val {n_val}) across {len(topics)} topics")
+    logger.info(f"filtered out: {n_dropped} short/long/symbol targets, {n_dup} duplicates")
     if ctx_sizes:
         logger.info(
             f"context size: avg {sum(ctx_sizes) / len(ctx_sizes):.1f}, "

@@ -15,6 +15,15 @@ def _db_url() -> str:
     raise SystemExit("DATABASE_URL not set")
 
 
+def _chat_id() -> int:
+    bot_env = os.path.join(os.path.dirname(ROOT), "jan-diddy", ".env")
+    if os.path.exists(bot_env):
+        for line in open(bot_env):
+            if line.startswith("CHAT_ID="):
+                return int(line.split("=", 1)[1].strip())
+    return int(os.environ.get("CHAT_ID", "0"))
+
+
 async def main() -> None:
     path = os.path.join(ROOT, "eval", "review.jsonl")
     rows = [json.loads(line) for line in open(path) if line.strip()]
@@ -23,6 +32,7 @@ async def main() -> None:
         print(f"нема рядків з rating>={MIN_RATING}")
         return
     conn = await asyncpg.connect(_db_url())
+    chat_id = _chat_id()
     imported = 0
     for r in rated:
         reply = (r.get("generated") or "").strip()
@@ -35,7 +45,7 @@ async def main() -> None:
             continue
         await conn.execute(
             "INSERT INTO llm.successful_dialogs (chat_id, context, reply, score) VALUES ($1,$2,$3,$4)",
-            None, r["context"], reply, r["rating"],
+            chat_id, r["context"], reply, r["rating"],
         )
         imported += 1
     total = await conn.fetchval("SELECT count(*) FROM llm.successful_dialogs")

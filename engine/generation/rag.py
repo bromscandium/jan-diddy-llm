@@ -8,23 +8,23 @@ from shared.logger import logger
 
 _MENTION = re.compile(r"@\w+")
 
-_SEARCH = """
+_SEARCH = f"""
     SELECT context, reply, 1 - (embedding <=> $2::vector) AS sim
     FROM llm.successful_dialogs
-    WHERE score > 0 AND embedding IS NOT NULL AND ($1::bigint IS NULL OR chat_id = $1)
+    WHERE score >= {settings.RAG_MIN_SCORE} AND embedding IS NOT NULL AND ($1::bigint IS NULL OR chat_id = $1)
     ORDER BY embedding <=> $2::vector
     LIMIT $3
 """
 
-_FALLBACK = """
+_FALLBACK = f"""
     SELECT context, reply
     FROM llm.successful_dialogs
-    WHERE score > 0 AND ($1::bigint IS NULL OR chat_id = $1)
+    WHERE score >= {settings.RAG_MIN_SCORE} AND ($1::bigint IS NULL OR chat_id = $1)
     ORDER BY score DESC, created_at DESC
     LIMIT $2
 """
 
-_TO_EMBED = "SELECT id, context FROM llm.successful_dialogs WHERE score > 0 AND embedding IS NULL LIMIT $1"
+_TO_EMBED = f"SELECT id, context FROM llm.successful_dialogs WHERE score >= {settings.RAG_MIN_SCORE} AND embedding IS NULL LIMIT $1"
 
 
 def _strip_mentions(text: str) -> str:

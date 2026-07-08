@@ -10,7 +10,9 @@ class GeminiBackend(Backend):
 
         self._client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
-    async def generate(self, prompt: str, temperature: float | None = None) -> str:
+    async def generate(
+        self, prompt: str, temperature: float | None = None, seed: int | None = None
+    ) -> str:
         def _call() -> str:
             config = {"temperature": temperature} if temperature is not None else None
             resp = self._client.models.generate_content(

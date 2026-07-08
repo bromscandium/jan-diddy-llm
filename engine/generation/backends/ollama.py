@@ -44,20 +44,25 @@ def _postprocess(text: str) -> str:
 
 
 class OllamaBackend(Backend):
-    async def generate(self, prompt: str, temperature: float | None = None) -> str:
+    async def generate(
+        self, prompt: str, temperature: float | None = None, seed: int | None = None
+    ) -> str:
+        options = {
+            "temperature": settings.TEMPERATURE if temperature is None else temperature,
+            "num_predict": settings.MAX_REPLY_TOKENS,
+            "top_p": settings.TOP_P,
+            "top_k": settings.TOP_K,
+            "repeat_penalty": settings.REPEAT_PENALTY,
+            "stop": ["<end_of_turn>", "<start_of_turn>"],
+        }
+        if seed is not None:
+            options["seed"] = seed
         payload = {
             "model": settings.OLLAMA_MODEL,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
             "keep_alive": settings.OLLAMA_KEEP_ALIVE,
-            "options": {
-                "temperature": settings.TEMPERATURE if temperature is None else temperature,
-                "num_predict": settings.MAX_REPLY_TOKENS,
-                "top_p": settings.TOP_P,
-                "top_k": settings.TOP_K,
-                "repeat_penalty": settings.REPEAT_PENALTY,
-                "stop": ["<end_of_turn>", "<start_of_turn>"],
-            },
+            "options": options,
         }
         async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT) as client:
             resp = await client.post(f"{settings.OLLAMA_URL}/api/chat", json=payload)

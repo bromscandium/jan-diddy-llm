@@ -6,6 +6,7 @@ from engine.config import settings
 from engine.generation.backends import get_backend
 from engine.generation.prompt import build_prompt
 from engine.generation.rag import fetch_examples
+from engine.generation.rerank import pick_best
 from engine.generation.tuning import pick_temperature
 from engine.schemas import GenerateRequest, GenerateResponse
 
@@ -32,5 +33,13 @@ async def generate_reply(req: GenerateRequest) -> GenerateResponse:
     examples = await fetch_examples(req.chat_id, settings.RAG_TOP_K, query, target_username)
     prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples)
     temperature = pick_temperature(messages)
-    reply = await get_backend().generate(prompt, temperature)
+    backend = get_backend()
+
+    n = max(1, settings.NUM_CANDIDATES)
+    if n == 1:
+        reply = await backend.generate(prompt, temperature)
+    else:
+        candidates = [await backend.generate(prompt, temperature, seed=i) for i in range(n)]
+        query = req.target.text if req.target else (messages[-1].text if messages else "")
+        reply = await pick_best(candidates, query)
     return GenerateResponse(reply=reply)

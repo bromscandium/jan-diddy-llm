@@ -31,6 +31,10 @@ class EngineSettings(BaseSettings):
     REPEAT_PENALTY: float = 1.3
     REQUEST_TIMEOUT: float = 120.0
 
+    NUM_CANDIDATES: int = 2
+    RERANK_MIN_LEN: int = 8
+    RERANK_MAX_LEN: int = 90
+
     ENGINE_SECRET: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

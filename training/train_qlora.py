@@ -98,10 +98,6 @@ def main() -> None:
     model.save_pretrained(os.path.join(OUTPUT_DIR, "lora"))
     tokenizer.save_pretrained(os.path.join(OUTPUT_DIR, "lora"))
 
-    # Merge LoRA into a 16-bit HF model. This is the reliable half of the export
-    # and the input that export_gguf.sh consumes. We deliberately do NOT run the
-    # in-process GGUF conversion here: on low-RAM machines (e.g. 10 GB) it OOM-kills
-    # during the bf16 conversion. Run training/export_gguf.sh separately instead.
     merged_dir = os.path.join(OUTPUT_DIR, "gguf")
     if os.environ.get("MERGE_16BIT", "1") == "1":
         model.save_pretrained_merged(merged_dir, tokenizer, save_method="merged_16bit")

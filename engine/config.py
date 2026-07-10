@@ -35,6 +35,12 @@ class EngineSettings(BaseSettings):
     RERANK_MIN_LEN: int = 8
     RERANK_MAX_LEN: int = 90
 
+    PERSONA_FORMAT: str = "flat"
+    PERSONA_SPEAKER_ID: str = "user768717304"
+    PERSONA_DISPLAY: str = "bromscandium"
+    GAP_THRESHOLD_MIN: int = 30
+    MOOD_TOKENS: bool = True
+
     ENGINE_SECRET: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

@@ -4,7 +4,7 @@ import ijson
 import orjson
 from tqdm import tqdm
 
-from parsing.clean import clean_message
+from parsing.ingest.clean import clean_message
 from shared.logger import logger
 
 

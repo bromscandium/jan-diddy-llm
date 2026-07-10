@@ -1,45 +1,36 @@
 # jan-diddy-llm
 
-LLM Persona Engine + dataset tooling for the **jan-diddy** Telegram persona bot.
-The bot (`../jan-diddy`) is a passive listener; this repo turns real chat logs
-into a fine-tuned persona model and serves it over HTTP.
+LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram persona bot (`../jan-diddy`, a passive listener). This repo turns real chat logs into a fine-tuned persona model and serves it over HTTP.
 
-See the full plan in `~/.claude/plans/compiled-exploring-finch.md`.
+## Docs
+- **`DATASET.md`** — data pipeline: parse → clean (media placeholders) → speaker/mood/timestamp-tagged training pairs, scoring/flywheel, preference datasets.
+- **`TRAIN.md`** — QLoRA SFT, export → Ollama, ORPO/KTO, the v3 retrain run order + `PERSONA_FORMAT` flip.
+- **`engine/README.md`** — serving: request flow, dynamic temperature, per-mode/mood, RAG, reranking, priming, auth.
+- **`OPS.md`** — runbook: `dev.sh`, local dev DB, gotchas.
+- **`ROADMAP.md`** — what's live / gated / awaiting retrain / not built.
 
-## Layout — split by phase
-
+## Layout
 ```
-datasets/               # ALL data, one root (gitignored — real private chats)
-├── dirty/             # raw Telegram exports (ChatExport_*/result.json)
-├── clean/             # parsed messages, one per line, versioned (_vN.jsonl + .log)
-└── finetune/          # train.jsonl, val.jsonl, clean_log.txt
-
-shared/                 # config, logger, persona — used by every phase
-parsing/                # Sprint 1  — parse exports -> fine-tune dataset  (DONE)
-training/               # Sprint 1.5 — QLoRA fine-tune + GGUF export       (next)
-engine/                 # Sprint 2  — FastAPI persona service
+datasets/     ALL data (gitignored — private chats): dirty/ (raw exports) · clean/ · finetune/ · orpo/ · kto/
+shared/       config, logger, persona, rendering, mood — used across phases
+parsing/      exports → clean → training pairs; judge/dossier/dedup/perplexity tooling
+training/     QLoRA fine-tune (train_qlora), preference tuning (train_orpo/kto), GGUF export, Modelfiles
+engine/       FastAPI persona service (see engine/README.md)
+eval/         eval harness (cases + from-dataset sampling)
 ```
 
-## Sprint 1 — dataset pipeline (done)
-
-Put each Telegram Desktop export (the `ChatExport_*` folder containing
-`result.json`) under `datasets/dirty/`. Media subfolders are ignored automatically.
-
+## Quick start (local, full stack)
 ```bash
-poetry install
-poetry run python -m parsing.run_parse   # dirty/ -> clean/ (streaming, ijson)
-poetry run python -m parsing.run_build   # clean/ -> datasets/finetune/train.jsonl
+./dev.sh    # local pgvector DB + redis + engine + bot, tails logs, Ctrl+C stops all
+```
+See `OPS.md` for details and gotchas.
+
+## Dataset → model (summary; full steps in DATASET.md / TRAIN.md)
+```bash
+poetry run python -m parsing.ingest.run_parse    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…)
+poetry run python -m parsing.sft.run_build    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + timestamps)
+# then train per TRAIN.md -> ollama create jan-diddy-v3 -> flip PERSONA_FORMAT=tagged
 ```
 
-### What the pipeline does
-
-- **Flatten** `text` (string or `text_entities` array) into plain text.
-- **Drop** service events, bot output, media-only, empty, links, `/commands`,
-  and messages shorter than `MIN_MESSAGE_LEN`.
-- **Reconstruct topics** from the reply graph (the export has no thread field)
-  so context/response pairs never mix unrelated topic threads.
-- **Build pairs**: context = preceding in-topic messages (+ the replied-to
-  message), response = the current message. Dedups exports by message id.
-
-Tunables live in `shared/config.py` (override via `.env`, see `.env.sample`):
-`CONTEXT_WINDOW`, `MIN_MESSAGE_LEN`, `VAL_RATIO`, `REPLY_CHAIN_DEPTH`.
+## Persona format
+The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = current v2, `tagged` = v3: speaker tags + timestamps + mood). Train and serve formats are coupled — flip only with the matching model. Config in `shared/config.py` + `engine/config.py`.

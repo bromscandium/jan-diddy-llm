@@ -10,6 +10,12 @@ class Settings(BaseSettings):
 
     CONTEXT_WINDOW: int = 6
     REPLY_CHAIN_DEPTH: int = 6
+    CONTEXT_BUDGET_MESSAGES: int = 12
+    GAP_THRESHOLD_MIN: int = 30
+    PERSONA_SPEAKER_ID: str = "user768717304"
+    PERSONA_DISPLAY: str = "bromscandium"
+    MOOD_TOKENS: bool = True
+    TOPIC_MIN_MESSAGES: int = 500
     VAL_RATIO: float = 0.02
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_nested_delimiter="__")

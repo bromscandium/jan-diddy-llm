@@ -1,4 +1,4 @@
-from parsing.build_finetune import build
+from parsing.sft.build_finetune import build
 
 
 def main() -> None:

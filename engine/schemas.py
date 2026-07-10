@@ -5,6 +5,7 @@ class ChatMessage(BaseModel):
     username: str
     text: str
     ts: int | None = None
+    user_id: int | None = None
 
 
 class ReplyTarget(BaseModel):

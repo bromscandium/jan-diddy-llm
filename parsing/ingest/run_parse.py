@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from parsing.parse_export import parse_export
+from parsing.ingest.parse_export import parse_export
 from shared.config import settings
 from shared.logger import logger
 

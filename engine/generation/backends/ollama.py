@@ -45,7 +45,11 @@ def _postprocess(text: str) -> str:
 
 class OllamaBackend(Backend):
     async def generate(
-        self, prompt: str, temperature: float | None = None, seed: int | None = None
+        self,
+        prompt: str,
+        temperature: float | None = None,
+        seed: int | None = None,
+        prime: str | None = None,
     ) -> str:
         options = {
             "temperature": settings.TEMPERATURE if temperature is None else temperature,
@@ -57,15 +61,33 @@ class OllamaBackend(Backend):
         }
         if seed is not None:
             options["seed"] = seed
-        payload = {
-            "model": settings.OLLAMA_MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
-            "keep_alive": settings.OLLAMA_KEEP_ALIVE,
-            "options": options,
-        }
         async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT) as client:
-            resp = await client.post(f"{settings.OLLAMA_URL}/api/chat", json=payload)
-            resp.raise_for_status()
-            content = resp.json().get("message", {}).get("content", "")
+            if prime:
+                raw_prompt = f"<start_of_turn>user\n{prompt}<end_of_turn>\n<start_of_turn>model\n{prime}"
+                resp = await client.post(
+                    f"{settings.OLLAMA_URL}/api/generate",
+                    json={
+                        "model": settings.OLLAMA_MODEL,
+                        "prompt": raw_prompt,
+                        "raw": True,
+                        "stream": False,
+                        "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+                        "options": options,
+                    },
+                )
+                resp.raise_for_status()
+                content = resp.json().get("response", "")
+            else:
+                resp = await client.post(
+                    f"{settings.OLLAMA_URL}/api/chat",
+                    json={
+                        "model": settings.OLLAMA_MODEL,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "stream": False,
+                        "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+                        "options": options,
+                    },
+                )
+                resp.raise_for_status()
+                content = resp.json().get("message", {}).get("content", "")
             return _postprocess(content)

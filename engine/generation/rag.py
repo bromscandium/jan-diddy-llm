@@ -57,6 +57,21 @@ async def _backfill(conn) -> None:
             await conn.execute("UPDATE llm.successful_dialogs SET embedding=$1::vector WHERE id=$2", _vec(e), r["id"])
 
 
+async def fetch_dossier(user_id: int | None) -> str | None:
+    if not user_id or not settings.DATABASE_URL:
+        return None
+    conn = None
+    try:
+        conn = await asyncpg.connect(settings.DATABASE_URL)
+        return await conn.fetchval("SELECT notes FROM llm.user_profiles WHERE user_id = $1", user_id)
+    except Exception as exc:
+        logger.warning(f"dossier fetch failed: {exc!r}")
+        return None
+    finally:
+        if conn is not None:
+            await conn.close()
+
+
 async def fetch_examples(
     chat_id: int | None, top_k: int, query: str = "", target_username: str | None = None
 ) -> list[tuple[str, str]]:

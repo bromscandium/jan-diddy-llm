@@ -3,7 +3,7 @@ import re
 import asyncpg
 import httpx
 
-from engine.config import settings
+from shared.configs import serving as settings
 from shared.logger import logger
 
 _MENTION = re.compile(r"@\w+")

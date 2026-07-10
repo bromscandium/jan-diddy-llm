@@ -1,9 +1,11 @@
 import re
+from abc import ABC, abstractmethod
+from functools import lru_cache
 
+import anyio
 import httpx
 
-from engine.config import settings
-from engine.generation.backends.base import Backend
+from shared.configs import serving as settings
 
 _SPEAKER_LINE = re.compile(r"\n[^\n:]{1,32}:\s")
 _MENTION = re.compile(r"@\w*")
@@ -11,6 +13,17 @@ _HAS_ALNUM = re.compile(r"[^\W_]", re.UNICODE)
 _GIBBERISH = re.compile(r"\S{25,}")
 _MAX_LINES = 2
 _MAX_CHARS = 110
+
+
+class Backend(ABC):
+    @abstractmethod
+    async def generate(
+        self,
+        prompt: str,
+        temperature: float | None = None,
+        seed: int | None = None,
+        prime: str | None = None,
+    ) -> str: ...
 
 
 def _cap_length(text: str) -> str:
@@ -91,3 +104,36 @@ class OllamaBackend(Backend):
                 resp.raise_for_status()
                 content = resp.json().get("message", {}).get("content", "")
             return _postprocess(content)
+
+
+class GeminiBackend(Backend):
+    def __init__(self) -> None:
+        from google import genai
+
+        self._client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    async def generate(
+        self,
+        prompt: str,
+        temperature: float | None = None,
+        seed: int | None = None,
+        prime: str | None = None,
+    ) -> str:
+        if prime:
+            prompt = f"{prompt}\n\n{prime}"
+
+        def _call() -> str:
+            config = {"temperature": temperature} if temperature is not None else None
+            resp = self._client.models.generate_content(
+                model=settings.GEMINI_MODEL, contents=prompt, config=config
+            )
+            return resp.text or ""
+
+        return (await anyio.to_thread.run_sync(_call)).strip()
+
+
+@lru_cache(maxsize=1)
+def get_backend() -> Backend:
+    if settings.MODEL_BACKEND == "gemini":
+        return GeminiBackend()
+    return OllamaBackend()

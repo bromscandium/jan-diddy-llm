@@ -1,31 +1,10 @@
 import re
 
-from engine.config import settings
 from engine.schemas import ChatMessage, ReplyTarget
+from shared.configs import persona as settings
+from shared.lexicon import first_match
 from shared.persona import SYSTEM_PROMPT
 from shared.rendering import gap_marker, render_line
-
-_ABSURD = [
-    "скібіді", "сігма", "сигма", "ауф", "риз", "based", "гачі", "griddy",
-    "пеноблок", "тойлет", "туалет", "фембой", "гриб", "рофл", "сюр", "абсурд",
-    "квантов", "інопланет", "нло", "рептилоїд", "матриц", "симуляц", "капібар",
-    "жаб", "крокодил", "чебурашк", "гном", "ельф", "дракон", "портал",
-]
-_OPINION = re.compile(
-    r"(як тобі|шо скажеш|що скажеш|твоя думка|як ти вважаєш|як думаєш|оціни|"
-    r"тобі норм|тобі захо|подобається|згоден|згодний|а ти шо|а ти що)"
-)
-_QUESTION = re.compile(r"[?]|\b(що|як|чому|де|коли|скільки|хто|чи|шо|навіщо|який|яка|яке)\b")
-_BANTER = [
-    "лох", "лошар", "дурак", "дура", "тупий", "тупая", "тупа", "ботан", "ботяр",
-    "тостер", "чмо", "даун", "гандон", "мудак", "ідіот", "кретин", "підар", "підор",
-    "уйобіще", "додік", "нюфаг", "клоун", "довбойоб", "дебіл", "лузер",
-]
-_GREET = [
-    "привіт", "прив", "хай", "хаюшки", "здоров", "дратуй", "дароу", "дарова",
-    "йоу", "йо", "ку ку", "qq", "добрий ранок", "добрий вечір", "добридень",
-]
-
 
 _CONTROL = re.compile(r"<\s*/?\s*(start_of_turn|end_of_turn|bos|eos|pad|unk)\s*>", re.IGNORECASE)
 
@@ -59,23 +38,8 @@ def _transcript(messages: list[ChatMessage]) -> str:
     return "\n".join(lines)
 
 
-def _has(text: str, markers: list[str]) -> bool:
-    return any(m in text for m in markers)
-
-
 def detect_mode(text: str) -> str:
-    t = text.lower()
-    if _has(t, _ABSURD):
-        return "absurd"
-    if _OPINION.search(t):
-        return "opinion"
-    if _QUESTION.search(t):
-        return "question"
-    if _has(t, _BANTER):
-        return "banter"
-    if _has(t, _GREET):
-        return "greet"
-    return "default"
+    return first_match(text, "mode", "default")
 
 
 def _addressed_instruction(mode: str, target: ReplyTarget) -> str:

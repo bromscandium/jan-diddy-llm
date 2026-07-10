@@ -1,18 +1,15 @@
 import json
-import os
-
-from dotenv import load_dotenv
-
-load_dotenv()
 
 import torch
 from unsloth import FastLanguageModel
 
-BASE_MODEL = os.environ.get("PPL_MODEL", "unsloth/gemma-3-4b-it")
-IN_FILE = os.environ.get("PPL_IN", "datasets/finetune/train.jsonl")
-OUT_FILE = os.environ.get("PPL_OUT", "datasets/finetune/train.ppl.jsonl")
-MAX_SEQ_LENGTH = int(os.environ.get("MAX_SEQ_LENGTH", "2048"))
-DROP_PCT = float(os.environ.get("PPL_DROP_PCT", "5"))
+from shared.configs import parsing
+
+BASE_MODEL = parsing.PPL_MODEL
+IN_FILE = parsing.PPL_IN
+OUT_FILE = parsing.PPL_OUT
+MAX_SEQ_LENGTH = parsing.MAX_SEQ_LENGTH
+DROP_PCT = parsing.PPL_DROP_PCT
 
 
 def _text(sample: dict, tokenizer) -> str:

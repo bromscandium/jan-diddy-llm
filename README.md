@@ -12,8 +12,9 @@ LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram per
 ## Layout
 ```
 datasets/     ALL data (gitignored — private chats): dirty/ (raw exports) · clean/ · finetune/ · orpo/ · kto/
-shared/       config, logger, persona, rendering, mood — used across phases
+shared/       configs/ (dataset·persona·parsing·serving), lexicon (json+matcher), logger, persona, rendering, mood
 parsing/      exports → clean → training pairs; judge/dossier/dedup/perplexity tooling
+engine/       routes · service · backends · retrieval · schemas · generation/{prompt,tuning,rerank}
 training/     QLoRA fine-tune (train_qlora), preference tuning (train_orpo/kto), GGUF export, Modelfiles
 engine/       FastAPI persona service (see engine/README.md)
 eval/         eval harness (cases + from-dataset sampling)
@@ -27,10 +28,10 @@ See `OPS.md` for details and gotchas.
 
 ## Dataset → model (summary; full steps in DATASET.md / TRAIN.md)
 ```bash
-poetry run python -m parsing.ingest.run_parse    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…)
-poetry run python -m parsing.sft.run_build    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + timestamps)
+poetry run python -m parsing.ingest.parse_export    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…)
+poetry run python -m parsing.sft.build_finetune    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + timestamps)
 # then train per TRAIN.md -> ollama create jan-diddy-v3 -> flip PERSONA_FORMAT=tagged
 ```
 
 ## Persona format
-The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = current v2, `tagged` = v3: speaker tags + timestamps + mood). Train and serve formats are coupled — flip only with the matching model. Config in `shared/config.py` + `engine/config.py`.
+The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = current v2, `tagged` = v3: speaker tags + timestamps + mood). Train and serve formats are coupled — flip only with the matching model. Config lives in the `shared/configs/` package (`dataset` · `persona` · `parsing` · `serving`), all `.env`-overridable.

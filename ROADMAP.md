@@ -31,12 +31,13 @@ Honest state of the jan-diddy overhaul. Legend: ✅ live · 🟡 code-done but g
 - Then ORPO on accrued new-format flywheel data; run `build_dossiers` for per-user notes.
 
 ## Cleanup / tech-debt
-- ✅ **parsing/ grouping** (done): modules grouped by stage — `ingest/` (parse_export, text, clean, run_parse), `sft/` (build_finetune, run_build), `preference/` (build_kto, build_orpo), `labeling/` (judge_label, build_dossiers), `hygiene/` (dedup_embed, perplexity_filter). Imports + `python -m parsing.<group>.X` commands + docs updated.
+- ✅ **parsing/ grouping** (done): modules grouped by stage — `ingest/` (parse_export, text, clean), `sft/` (build_finetune), `preference/` (build_kto, build_orpo), `labeling/` (judge_label, build_dossiers), `hygiene/` (dedup_embed, perplexity_filter). Each stage's entrypoint runs via `python -m parsing.<group>.<module>` (`__main__` in the module itself — no `run_*` wrappers). Imports + docs updated.
+- ✅ **structure / config / lexicon cleanup** (done): engine flattened (`routes`·`service`·`backends`·`retrieval` flat modules + `generation/{prompt,tuning,rerank}`); single config home `shared/configs/` (dataset·persona·parsing·serving, pydantic, `.env`) replacing `shared/config.py` + `engine/config.py` + scattered `os.environ.get`; persona id/name moved to gitignored `.env` (neutral `user0`/`persona` defaults in code); keyword if-chains replaced by data-driven `shared/lexicon.json` + word-boundary matcher (bot mirrored in `app/persona/services/lexicon.{json,py}`); `pyproject` version → `3.0.0` + pinned `[dependency-groups] training`; unit + parity + regression tests (llm 23 pass, bot scoring/render green).
 - ✅ **old-version checkpoints** deleted (`outputs_v2/checkpoint-*`); final model kept in `outputs_v2/gguf`.
 - ⬜ **Version folders** (deferred, cosmetic): nest runs under `training/runs/vN/{lora,gguf,checkpoints,Modelfile,log}` instead of flat `outputs_vN/`. Needs updating `export_gguf.sh`, `Modelfile.*`, `.env`, `.gitignore`. Do AFTER v3 finishes (can't move an in-use dir).
 - ⬜ optional: delete `outputs_v2/gguf/model-f16.gguf` (7.3G intermediate; q4 already in Ollama).
 
 ## Known constraints
 - KTO blocked on 8GB (unsloth/CUDA) → use ORPO.
-- Rendering duplicated across repos (no shared package) — edit both on any format change.
+- Rendering + lexicon duplicated across repos (no shared package) — edit both (`shared/rendering.py`↔`app/persona/services/rendering.py`, `shared/lexicon.*`↔`app/persona/services/lexicon.*`) on any format/keyword change.
 - Everything local; cloud (Railway) untouched in dev.

@@ -3,7 +3,7 @@ import re
 
 import httpx
 
-from engine.config import settings
+from shared.configs import serving as settings
 from shared.logger import logger
 
 _HASHTAG = re.compile(r"#\S+")

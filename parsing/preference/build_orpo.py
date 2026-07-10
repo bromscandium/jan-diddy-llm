@@ -5,22 +5,19 @@ import os
 
 import asyncpg
 import httpx
-from dotenv import load_dotenv
 
-from shared.config import settings as data_settings
+from shared.configs import parsing, persona
 from shared.mood import detect_mood
 from shared.persona import SYSTEM_PROMPT
 from shared.rendering import target_line
 
-load_dotenv()
-
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")
-GOOD_MIN = int(os.environ.get("ORPO_GOOD_MIN", "4"))
-BAD_MAX = int(os.environ.get("ORPO_BAD_MAX", "-1"))
-MAX_PER_USER = int(os.environ.get("ORPO_MAX_PER_USER", "40"))
-JUDGE_FILE = os.environ.get("JUDGE_FILE", "datasets/judged.jsonl")
-OUT_FILE = os.environ.get("ORPO_FILE", "datasets/orpo/train.jsonl")
+OLLAMA_URL = parsing.OLLAMA_URL
+EMBED_MODEL = parsing.EMBED_MODEL
+GOOD_MIN = parsing.ORPO_GOOD_MIN
+BAD_MAX = parsing.ORPO_BAD_MAX
+MAX_PER_USER = parsing.ORPO_MAX_PER_USER
+JUDGE_FILE = parsing.JUDGE_FILE
+OUT_FILE = parsing.ORPO_FILE
 
 _QUERY = "SELECT id, context, reply, score, user_id FROM llm.successful_dialogs WHERE context <> '' AND reply <> ''"
 
@@ -65,7 +62,7 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 
 async def main() -> None:
-    url = os.environ["DATABASE_URL"]
+    url = parsing.DATABASE_URL
     conn = await asyncpg.connect(url)
     rows = await conn.fetch(_QUERY)
     await conn.close()
@@ -96,8 +93,8 @@ async def main() -> None:
             b["vec"] = await _embed(client, b["context"])
 
     os.makedirs(os.path.dirname(OUT_FILE), exist_ok=True)
-    persona_id = data_settings.PERSONA_SPEAKER_ID
-    persona_name = data_settings.PERSONA_DISPLAY
+    persona_id = persona.PERSONA_SPEAKER_ID
+    persona_name = persona.PERSONA_DISPLAY
     n = 0
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         for g in goods:
@@ -109,7 +106,7 @@ async def main() -> None:
                     rejected = scored[0][1]
             if rejected is None:
                 rejected = bads[n % len(bads)]
-            mood = detect_mood(g["context"]) if data_settings.MOOD_TOKENS else None
+            mood = detect_mood(g["context"]) if persona.MOOD_TOKENS else None
             rec = {
                 "prompt": [
                     {"role": "system", "content": SYSTEM_PROMPT},

@@ -6,7 +6,8 @@ from statistics import median
 import orjson
 from tqdm import tqdm
 
-from shared.config import settings
+from shared.configs import dataset as settings
+from shared.configs import persona
 from shared.logger import logger
 from shared.mood import detect_mood
 from shared.persona import SYSTEM_PROMPT
@@ -71,7 +72,7 @@ def _render_context(context: list[dict], anchor_ts: int) -> str:
     prev_ts: int | None = None
     for c in context:
         ts = c["ts"]
-        if prev_ts and ts and ts - prev_ts >= settings.GAP_THRESHOLD_MIN * 60:
+        if prev_ts and ts and ts - prev_ts >= persona.GAP_THRESHOLD_MIN * 60:
             lines.append(gap_marker(ts - prev_ts))
         lines.append(render_line(c.get("from_id"), c["from"], ts, anchor_ts, c["text"]))
         if ts:
@@ -133,7 +134,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                     continue
                 anchor = max((c["ts"] for c in context if c["ts"]), default=m["ts"])
                 ctx_text = _render_context(context, anchor)
-                mood = detect_mood(" ".join(c["text"] for c in context)) if settings.MOOD_TOKENS else None
+                mood = detect_mood(" ".join(c["text"] for c in context)) if persona.MOOD_TOKENS else None
                 target = target_line(m.get("from_id"), m["from"], m["text"], mood=mood)
                 key = hash((ctx_text, target))
                 if key in seen:
@@ -165,3 +166,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
             f"median {median(ctx_sizes)}, max {max(ctx_sizes)}"
         )
     logger.info(f"wrote {train_path}, {val_path}, {log_path}")
+
+
+if __name__ == "__main__":
+    build()

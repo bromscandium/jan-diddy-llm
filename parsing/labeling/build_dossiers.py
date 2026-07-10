@@ -1,18 +1,16 @@
 import asyncio
-import os
 
 import asyncpg
 import httpx
-from dotenv import load_dotenv
 
-load_dotenv()
+from shared.configs import parsing
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-DOSSIER_MODEL = os.environ.get("DOSSIER_MODEL", "llama3.1:8b")
-MIN_MESSAGES = int(os.environ.get("DOSSIER_MIN_MESSAGES", "100"))
-RECENT = int(os.environ.get("DOSSIER_RECENT", "60"))
-MAX_USERS = int(os.environ.get("DOSSIER_MAX_USERS", "50"))
-MAX_LEN = int(os.environ.get("DOSSIER_MAX_LEN", "220"))
+OLLAMA_URL = parsing.OLLAMA_URL
+DOSSIER_MODEL = parsing.DOSSIER_MODEL
+MIN_MESSAGES = parsing.DOSSIER_MIN_MESSAGES
+RECENT = parsing.DOSSIER_RECENT
+MAX_USERS = parsing.DOSSIER_MAX_USERS
+MAX_LEN = parsing.DOSSIER_MAX_LEN
 
 _USERS = """
     SELECT user_id, max(username) AS username, count(*) AS n
@@ -52,7 +50,7 @@ async def _summarize(client: httpx.AsyncClient, name: str, msgs: list[str]) -> s
 
 
 async def main() -> None:
-    url = os.environ["DATABASE_URL"]
+    url = parsing.DATABASE_URL
     conn = await asyncpg.connect(url)
     users = await conn.fetch(_USERS, MIN_MESSAGES, MAX_USERS)
     done = 0

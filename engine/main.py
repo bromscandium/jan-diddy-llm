@@ -2,8 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from engine.api.routes import router
-from engine.config import settings
+from engine.routes import router
+from shared.configs import serving as settings
 from shared.logger import logger
 
 

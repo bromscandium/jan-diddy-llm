@@ -48,8 +48,13 @@ Live chat (bot)
 - `dedup_embed.py`: normalized dedup always; embedding near-dup (bge-m3, `DEDUP_SIM`) when `DEDUP_EMBED_MAX` set. Logs what's dropped — no silent truncation.
 - `perplexity_filter.py`: drop top `PPL_DROP_PCT`% highest-perplexity samples (heavy, GPU).
 
-## Config knobs (`shared/config.py`)
-`CONTEXT_WINDOW=6`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=12`, `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `TOPIC_MIN_MESSAGES=500`, `PERSONA_SPEAKER_ID/DISPLAY`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`.
+## Config knobs (`shared/configs/`)
+Split by domain (pydantic, `.env`-overridable via `from shared.configs import dataset, persona, parsing`):
+- **dataset**: `CONTEXT_WINDOW=6`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=12`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`.
+- **persona**: `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `PERSONA_SPEAKER_ID/DISPLAY` (neutral defaults in code — `user0`/`persona`; real values only in gitignored `.env`).
+- **parsing**: `OLLAMA_URL`, `EMBED_MODEL`, `DATABASE_URL`, `ORPO_*`, `KTO_*`, `JUDGE_*`, `DOSSIER_*`, `DEDUP_*`, `PPL_*`.
+
+Keyword classifiers (mood/mode/temperature) are data-driven: `shared/lexicon.json` + word-boundary matcher `shared/lexicon.py` (`detect_mood`, `detect_mode`, `pick_temperature`). Bot mirrors it in `app/persona/services/lexicon.{json,py}`.
 
 ## Parity — format must match across repos (verified byte-for-byte)
 | Concern | Train (`build_finetune`) | Serve (`engine/prompt.py`) | Flywheel (`bot _context_text`) | Preference (`build_orpo`) |
@@ -60,8 +65,8 @@ Live chat (bot)
 Rendering is duplicated: `shared/rendering.py` (llm) and `app/persona/services/rendering.py` (bot) — no shared package; **edit both**.
 
 ## Build order
-1. `python -m parsing.ingest.run_parse` → clean (with media)
-2. `python -m parsing.sft.run_build` → train.jsonl / val.jsonl
+1. `python -m parsing.ingest.parse_export` → clean (with media)
+2. `python -m parsing.sft.build_finetune` → train.jsonl / val.jsonl
 3. optional: `parsing.hygiene.dedup_embed`, `parsing.hygiene.perplexity_filter`
 
 → then train per **`TRAIN.md`**.

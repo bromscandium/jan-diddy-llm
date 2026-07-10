@@ -5,14 +5,13 @@ import re
 
 import asyncpg
 import httpx
-from dotenv import load_dotenv
 
-load_dotenv()
+from shared.configs import parsing
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "llama3.1:8b")
-JUDGE_LIMIT = int(os.environ.get("JUDGE_LIMIT", "0"))
-OUT_FILE = os.environ.get("JUDGE_FILE", "datasets/judged.jsonl")
+OLLAMA_URL = parsing.OLLAMA_URL
+JUDGE_MODEL = parsing.JUDGE_MODEL
+JUDGE_LIMIT = parsing.JUDGE_LIMIT
+OUT_FILE = parsing.JUDGE_FILE
 
 _QUERY = "SELECT id, context, reply, score FROM llm.successful_dialogs WHERE context <> '' AND reply <> '' ORDER BY id"
 
@@ -57,7 +56,7 @@ async def _judge(client: httpx.AsyncClient, context: str, reply: str) -> dict | 
 
 
 async def main() -> None:
-    url = os.environ["DATABASE_URL"]
+    url = parsing.DATABASE_URL
     conn = await asyncpg.connect(url)
     rows = await conn.fetch(_QUERY + (f" LIMIT {JUDGE_LIMIT}" if JUDGE_LIMIT else ""))
     await conn.close()

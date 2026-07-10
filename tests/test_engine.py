@@ -23,10 +23,12 @@ def test_build_prompt_contains_transcript_and_persona():
 
 def test_generate_reply(monkeypatch):
     class FakeBackend:
-        async def generate(self, prompt: str) -> str:
+        async def generate(self, prompt, temperature=None, seed=None, prime=None):
             return "норм"
 
-    monkeypatch.setattr("engine.api.routes.get_backend", lambda: FakeBackend())
+    monkeypatch.setattr("engine.service.get_backend", lambda: FakeBackend())
+    monkeypatch.setattr("engine.service.settings.NUM_CANDIDATES", 1)
+    monkeypatch.setattr("engine.routes.settings.ENGINE_SECRET", "")
     resp = client.post("/v1/generate-reply", json={"messages": [{"username": "a", "text": "шо як"}]})
     assert resp.status_code == 200
     assert resp.json()["reply"] == "норм"

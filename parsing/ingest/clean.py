@@ -1,7 +1,7 @@
 import re
 
 from parsing.ingest.text import flatten_text, has_link_entity
-from shared.config import settings
+from shared.configs import dataset as settings
 
 _URL_RE = re.compile(r"https?://", re.IGNORECASE)
 

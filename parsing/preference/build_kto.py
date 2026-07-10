@@ -3,15 +3,13 @@ import json
 import os
 
 import asyncpg
-from dotenv import load_dotenv
 
+from shared.configs import parsing
 from shared.persona import SYSTEM_PROMPT
 
-load_dotenv()
-
-GOOD_MIN = int(os.environ.get("KTO_GOOD_MIN", "4"))
-BAD_MAX = int(os.environ.get("KTO_BAD_MAX", "-1"))
-OUT_FILE = os.environ.get("KTO_FILE", "datasets/kto/train.jsonl")
+GOOD_MIN = parsing.KTO_GOOD_MIN
+BAD_MAX = parsing.KTO_BAD_MAX
+OUT_FILE = parsing.KTO_FILE
 
 _QUERY = """
     SELECT context, reply, score
@@ -25,7 +23,7 @@ def _prompt(context: str) -> list[dict]:
 
 
 async def main() -> None:
-    url = os.environ["DATABASE_URL"]
+    url = parsing.DATABASE_URL
     conn = await asyncpg.connect(url)
     rows = await conn.fetch(_QUERY, GOOD_MIN, BAD_MAX)
     await conn.close()

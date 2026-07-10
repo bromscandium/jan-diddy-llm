@@ -1,22 +1,19 @@
 import asyncio
 import json
 import math
-import os
 import re
 
 import httpx
-from dotenv import load_dotenv
 
+from shared.configs import parsing
 from shared.rendering import strip_speaker_prefix
 
-load_dotenv()
-
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")
-IN_FILE = os.environ.get("DEDUP_IN", "datasets/finetune/train.jsonl")
-OUT_FILE = os.environ.get("DEDUP_OUT", "datasets/finetune/train.dedup.jsonl")
-SIM_THRESHOLD = float(os.environ.get("DEDUP_SIM", "0.97"))
-EMBED_MAX = int(os.environ.get("DEDUP_EMBED_MAX", "0"))
+OLLAMA_URL = parsing.OLLAMA_URL
+EMBED_MODEL = parsing.EMBED_MODEL
+IN_FILE = parsing.DEDUP_IN
+OUT_FILE = parsing.DEDUP_OUT
+SIM_THRESHOLD = parsing.DEDUP_SIM
+EMBED_MAX = parsing.DEDUP_EMBED_MAX
 
 _REPEAT = re.compile(r"(.)\1{2,}")
 _NONWORD = re.compile(r"[^\w]+", re.UNICODE)

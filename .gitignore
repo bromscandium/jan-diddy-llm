@@ -32,3 +32,6 @@ eval/review.jsonl
 # local dev launcher
 dev.sh
 engine.out
+exports/
+.env.dev
+dev.out

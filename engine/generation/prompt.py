@@ -25,8 +25,15 @@ _GREET = [
 ]
 
 
+_CONTROL = re.compile(r"<\s*/?\s*(start_of_turn|end_of_turn|bos|eos|pad|unk)\s*>", re.IGNORECASE)
+
+
+def _sanitize(text: str) -> str:
+    return re.sub(r"[ \t]{2,}", " ", _CONTROL.sub("", text)).strip()
+
+
 def _transcript(messages: list[ChatMessage]) -> str:
-    return "\n".join(f"{m.username}: {m.text}" for m in messages)
+    return "\n".join(f"{m.username}: {_sanitize(m.text)}" for m in messages)
 
 
 def _has(text: str, markers: list[str]) -> bool:
@@ -50,7 +57,7 @@ def detect_mode(text: str) -> str:
 
 def _addressed_instruction(mode: str, target: ReplyTarget) -> str:
     who = target.username
-    quote = f"«{target.text}»"
+    quote = f"«{_sanitize(target.text)}»"
     if mode == "absurd":
         return f"{who} пише тобі щось сюрне/абсурдне: {quote}. Не сприймай буквально — підіграй у тому ж абсурдному дусі, коротко й смішно."
     if mode == "opinion":

@@ -11,7 +11,7 @@ from shared.configs import persona
 from shared.logger import logger
 from shared.mood import detect_mood
 from shared.persona import SYSTEM_PROMPT
-from shared.rendering import gap_marker, render_line, target_line
+from shared.rendering import BURST_SEP, gap_marker, render_line, target_line, temporal_note
 
 MIN_TARGET_LEN = 10
 MAX_TARGET_LEN = 280
@@ -121,30 +121,60 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
         for r in records:
             lf.write(f"{r['from']}: {r['text']}\n")
 
+        bot_id = settings.BOT_EXCLUDE_ID
+        persona_id = persona.PERSONA_SPEAKER_ID
         for _topic, msgs in tqdm(topics.items(), desc="topics", unit=" topic"):
-            for i, m in enumerate(msgs):
+            n = len(msgs)
+            i = 0
+            while i < n:
+                m = msgs[i]
                 if m.get("is_media"):
                     n_media += 1
+                    i += 1
                     continue
-                if not _keep_target(m["text"]):
+                if m.get("from_id") == bot_id:
+                    i += 1
+                    continue
+                parts = [m["text"]]
+                j = i + 1
+                while j < n and len(parts) < settings.BURST_MAX:
+                    nxt = msgs[j]
+                    if nxt.get("is_media") or nxt.get("from_id") != m.get("from_id"):
+                        break
+                    if not nxt.get("ts") or not msgs[j - 1].get("ts"):
+                        break
+                    if nxt["ts"] - msgs[j - 1]["ts"] > settings.BURST_WINDOW_SEC:
+                        break
+                    candidate = parts + [nxt["text"]]
+                    if len(BURST_SEP.join(candidate)) > MAX_TARGET_LEN:
+                        break
+                    parts = candidate
+                    j += 1
+                burst_text = BURST_SEP.join(parts)
+                if not _keep_target(burst_text):
                     n_dropped += 1
+                    i += 1
                     continue
                 context = _build_context(m, msgs, i, by_id)
                 if not context:
+                    i += 1
                     continue
                 anchor = max((c["ts"] for c in context if c["ts"]), default=m["ts"])
                 ctx_text = _render_context(context, anchor)
                 mood = detect_mood(" ".join(c["text"] for c in context)) if persona.MOOD_TOKENS else None
-                target = target_line(m.get("from_id"), m["from"], m["text"], mood=mood)
+                target = target_line(m.get("from_id"), m["from"], burst_text, mood=mood)
                 key = hash((ctx_text, target))
                 if key in seen:
                     n_dup += 1
+                    i += 1
                     continue
                 seen.add(key)
+                note = temporal_note(anchor, persona.TEMPORAL_TZ) if persona.TEMPORAL_NOTE else ""
+                user_content = f"{note}\n\nРозмова в чаті:\n{ctx_text}" if note else f"Розмова в чаті:\n{ctx_text}"
                 sample = {
                     "messages": [
                         {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": f"Розмова в чаті:\n{ctx_text}"},
+                        {"role": "user", "content": user_content},
                         {"role": "assistant", "content": target},
                     ]
                 }
@@ -153,9 +183,12 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                     vf.write(line)
                     n_val += 1
                 else:
-                    tf.write(line)
-                    n_train += 1
+                    copies = settings.PERSONA_OVERSAMPLE if m.get("from_id") == persona_id else 1
+                    for _ in range(copies):
+                        tf.write(line)
+                    n_train += copies
                 ctx_sizes.append(len(context))
+                i = j
 
     total = n_train + n_val
     logger.info(f"pairs: {total} (train {n_train}, val {n_val}) across {len(topics)} topics")

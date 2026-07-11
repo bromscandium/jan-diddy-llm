@@ -18,21 +18,26 @@ Live chat (bot)
 ```
 
 ## Canonical formats (single source: `shared/rendering.py`, `shared/mood.py`)
-- **Context line**: `[<from_id>] <display> · <rel_time>: <text>` — rel_time anchored to the reply moment (`щойно`/`N хв тому`/`N год тому`/`N дн тому`). Gap line `— пауза N хв —` when consecutive Δ ≥ `GAP_THRESHOLD_MIN`.
-- **Target**: `[<from_id> mood:<m>] <display>: <text>` — mood ∈ {toxic, nerd, funny, based, neutral} via `detect_mood`.
+- **Context line**: `[<from_id>] <display> · <rel_time>: <text>` — rel_time is a **word bucket, no digits** (`щойно` <1min / `недавно` <1h / `давно` <1d / `дуже давно`). Gap line `— велика пауза —` when consecutive Δ ≥ `GAP_THRESHOLD_MIN`. **(v4: was numeric `N хв тому` — digits flooded context and drove a numeric/topic-fixation bias; word buckets keep the staleness signal with no digits.)**
+- **Temporal note**: one line `Зараз <час доби>, <день тижня>.` prepended to the user turn — `time_of_day`/`day_of_week` from the target's real `ts` in `Europe/Bratislava` (DST-aware, word-valued). Dense per-example signal (varies), unlike the constant system prompt.
+- **Target**: `[<from_id> mood:<m>] <display>: <text>` — mood ∈ {toxic, nerd, funny, based, neutral} via `detect_mood`. **Multi-message bursts**: same author's consecutive messages (Δ ≤ `BURST_WINDOW_SEC`, up to `BURST_MAX`) are joined into ONE target by sentinel `‖` (`BURST_SEP`); the bot splits on it when sending 2-3 messages.
 - **Media**: non-text kept as `[фото]/[стікер]/[гіф]/[голосове]/[відео]/[аудіо]` (context only, never a target).
 - **Speaker identity**: stable `from_id` (`user{N}`, == bot runtime `user_id`), NOT the renameable display name.
 - The format is consumed at inference/flywheel too (gated `PERSONA_FORMAT`, flat|tagged) — see `TRAIN.md` for the flip.
 
 ## Parsing & cleaning
 - `parse_export.py`: two-pass — build topic roots (`topic_created`) + reply graph, resolve each message's topic by walking replies (default `General`).
-- `clean.py`: drops service/via_bot/link/URL/`/command`/too-short **text**; keeps **media** as placeholders with `is_media=True`. Record: `id, topic, from, from_id, ts, reply_to, text, is_media`.
+- `clean.py`: drops service/via_bot/link/URL/`/command`/too-short **text** **and messages from `BOT_EXCLUDE_ID`** (the bot's own account — v4 hygiene, stops the model self-training on its past outputs); keeps **media** as placeholders with `is_media=True`. Record: `id, topic, from, from_id, ts, reply_to, text, is_media`.
 
 ## Context construction (`build_finetune.py`)
 - `_build_context`: walk `reply_to` ancestry up to `REPLY_CHAIN_DEPTH` (same topic, ts≤target) + last `CONTEXT_WINDOW` ambient, dedup by id, sort (ts,id), truncate to `CONTEXT_BUDGET_MESSAGES`. (72.5% of messages have `reply_to` → chain matters.)
-- Targets: every non-media message passing length/symbol filters, tagged `[from_id mood] display:`. All authors are targets; inference voice chosen separately (`TRAIN.md`).
+- Targets: every non-media message (also skipping `BOT_EXCLUDE_ID`) passing length/symbol filters, tagged `[from_id mood] display:`, with same-author bursts joined by `‖`. All authors are targets; **the persona voice (`PERSONA_SPEAKER_ID`) is oversampled ×`PERSONA_OVERSAMPLE`** into train (was 16.7% of targets → muddy collective voice; oversample sharpens it). Oversampling is train-only.
 - Split: `val` if `id % round(1/VAL_RATIO) == 0`, else `train`. Exact dedup by `hash(context,target)`.
 - Tiny topics (< `TOPIC_MIN_MESSAGES`) dropped (e.g. ASAP=9, FII=295); General (~48%) kept.
+
+## Identity map & mentions (`build_identity.py` → `shared/identity.json`, gitignored PII)
+- `build_identity.py` scans the export → `handle_to_id` (@username → telegram user_id, resolved where a `@handle` normalizes to a known display/`mention_name` alias; seeded with the persona) + `id_to_display`. @-mentions are **kept** in SFT data (identity co-occurrence signal for future person-training).
+- Serve-time: engine resolves @-mentions in the incoming turn via the map → `fetch_dossier(user_id)` → injects `Про @X: …` for mentioned users (not just the addressed target).
 
 ## Scoring (flywheel — `jan-diddy/app/persona/services/scoring.py`)
 - Two channels: **laughter/engagement** (ахах/ор/ржу/база/😂🔥) vs **genuine-negative** (не смішно/нудно/тупо/🤮). Insult banter (хуйня/кринж/🤡) is **ambiguous** — does NOT penalize when laughter present (fixes ironic-cringe mislabeling).
@@ -50,8 +55,8 @@ Live chat (bot)
 
 ## Config knobs (`shared/configs/`)
 Split by domain (pydantic, `.env`-overridable via `from shared.configs import dataset, persona, parsing`):
-- **dataset**: `CONTEXT_WINDOW=6`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=12`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`.
-- **persona**: `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `PERSONA_SPEAKER_ID/DISPLAY` (neutral defaults in code — `user0`/`persona`; real values only in gitignored `.env`).
+- **dataset**: `CONTEXT_WINDOW=6`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=12`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`, `BOT_EXCLUDE_ID=user8150451385`, `PERSONA_OVERSAMPLE=3`, `BURST_WINDOW_SEC=90`, `BURST_MAX=3`.
+- **persona**: `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `TEMPORAL_NOTE=true`, `TEMPORAL_TZ=Europe/Bratislava`, `PERSONA_SPEAKER_ID/DISPLAY` (neutral defaults in code — `user0`/`persona`; real values only in gitignored `.env`).
 - **parsing**: `OLLAMA_URL`, `EMBED_MODEL`, `DATABASE_URL`, `ORPO_*`, `KTO_*`, `JUDGE_*`, `DOSSIER_*`, `DEDUP_*`, `PPL_*`.
 
 Keyword classifiers (mood/mode/temperature) are data-driven: `shared/lexicon.json` + word-boundary matcher `shared/lexicon.py` (`detect_mood`, `detect_mode`, `pick_temperature`). Bot mirrors it in `app/persona/services/lexicon.{json,py}`.
@@ -59,14 +64,17 @@ Keyword classifiers (mood/mode/temperature) are data-driven: `shared/lexicon.jso
 ## Parity — format must match across repos (verified byte-for-byte)
 | Concern | Train (`build_finetune`) | Serve (`engine/prompt.py`) | Flywheel (`bot _context_text`) | Preference (`build_orpo`) |
 |---|---|---|---|---|
-| Context line + gap + rel-time | ✓ | ✓ | ✓ | ✓ |
+| Context line + gap + word-bucket rel-time | ✓ | ✓ | ✓ | ✓ |
+| Temporal note `Зараз …` | user turn | build_prompt (tagged) | — | — |
 | Speaker `[from_id] name` + mood | target | prime+strip | context | completion |
+| Burst sentinel `‖` | target join | reply split (bot send) | — | completion |
 | Media placeholders | clean.py | live media_listener | live media_listener | — |
-Rendering is duplicated: `shared/rendering.py` (llm) and `app/persona/services/rendering.py` (bot) — no shared package; **edit both**.
+Rendering is duplicated: `shared/rendering.py` (llm) and `app/persona/services/rendering.py` (bot) — no shared package; **edit both** (`relative_time`/`gap_marker`/`BURST_SEP` mirrored; temporal helpers are llm-only since the bot doesn't assemble the served prompt).
 
 ## Build order
-1. `python -m parsing.ingest.parse_export` → clean (with media)
-2. `python -m parsing.sft.build_finetune` → train.jsonl / val.jsonl
-3. optional: `parsing.hygiene.dedup_embed`, `parsing.hygiene.perplexity_filter`
+1. `python -m parsing.ingest.parse_export` → clean (with media, bot-excluded). **Clear `datasets/clean/` first on a format change** — `_load_clean` merges all versions by id, so stale files would reintroduce excluded messages.
+2. `python -m parsing.ingest.build_identity` → `shared/identity.json` (once; for serve-time mention→dossier)
+3. `python -m parsing.sft.build_finetune` → train.jsonl / val.jsonl
+4. optional: `parsing.hygiene.dedup_embed`, `parsing.hygiene.perplexity_filter`
 
 → then train per **`TRAIN.md`**.

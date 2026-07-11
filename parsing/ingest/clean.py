@@ -31,6 +31,8 @@ def clean_message(msg: dict, topic: str) -> dict | None:
         return None
     if msg.get("via_bot"):
         return None
+    if msg.get("from_id") == settings.BOT_EXCLUDE_ID:
+        return None
 
     sender = msg.get("from")
     if not sender:

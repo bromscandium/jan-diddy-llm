@@ -2,10 +2,11 @@ from engine.backends import get_backend
 from engine.generation.prompt import _transcript, build_prompt, build_rewrite_prompt
 from engine.generation.rerank import pick_best
 from engine.generation.tuning import pick_temperature
-from engine.retrieval import fetch_dossier, fetch_examples
-from engine.schemas import ChatMessage, GenerateRequest
+from engine.retrieval import fetch_dossiers, fetch_examples
+from engine.schemas import ChatMessage, GenerateRequest, ReplyTarget
 from shared.configs import persona
 from shared.configs import serving as settings
+from shared.identity import display_for, mentioned_user_ids
 from shared.mood import detect_mood
 from shared.rendering import strip_speaker_prefix
 
@@ -31,6 +32,32 @@ async def _rewrite(seed: str) -> str:
     return await get_backend().generate(build_rewrite_prompt(seed), settings.TEMPERATURE)
 
 
+def _persona_uid() -> int | None:
+    pid = persona.PERSONA_SPEAKER_ID
+    return int(pid[4:]) if pid.startswith("user") and pid[4:].isdigit() else None
+
+
+async def _collect_dossiers(messages: list[ChatMessage], target: ReplyTarget | None) -> list[tuple[str, str]]:
+    labels: list[tuple[int, str]] = []
+    seen: set[int] = set()
+    pid = _persona_uid()
+    if pid:
+        seen.add(pid)
+    if target and target.user_id and target.user_id not in seen:
+        seen.add(target.user_id)
+        labels.append((target.user_id, target.username))
+    text = " ".join(m.text for m in messages)
+    if target:
+        text += " " + target.text
+    for uid in mentioned_user_ids(text):
+        if uid in seen:
+            continue
+        seen.add(uid)
+        labels.append((uid, display_for(uid) or f"user{uid}"))
+    notes = await fetch_dossiers([uid for uid, _ in labels])
+    return [(label, notes[uid]) for uid, label in labels if uid in notes]
+
+
 async def generate_reply(req: GenerateRequest) -> str:
     if req.mode == "rewrite":
         return await _rewrite(req.messages[-1].text if req.messages else "")
@@ -38,8 +65,8 @@ async def generate_reply(req: GenerateRequest) -> str:
     messages = req.messages[-settings.CONTEXT_MESSAGES:]
     target_username = req.target.username if req.target else None
     examples = await fetch_examples(req.chat_id, settings.RAG_TOP_K, _rag_query(messages), target_username)
-    dossier = await fetch_dossier(req.target.user_id) if req.target else None
-    prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples, dossier=dossier)
+    dossiers = await _collect_dossiers(messages, req.target)
+    prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples, dossiers=dossiers)
     temperature = pick_temperature(messages)
     prime = _prime(messages)
     backend = get_backend()

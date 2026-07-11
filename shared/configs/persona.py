@@ -7,3 +7,5 @@ class PersonaSettings(BaseConfig):
     PERSONA_DISPLAY: str = "persona"
     MOOD_TOKENS: bool = True
     GAP_THRESHOLD_MIN: int = 30
+    TEMPORAL_NOTE: bool = True
+    TEMPORAL_TZ: str = "Europe/Bratislava"

@@ -4,7 +4,7 @@ from engine.schemas import ChatMessage, ReplyTarget
 from shared.configs import persona as settings
 from shared.lexicon import first_match
 from shared.persona import SYSTEM_PROMPT
-from shared.rendering import gap_marker, render_line
+from shared.rendering import gap_marker, render_line, temporal_note
 
 _CONTROL = re.compile(r"<\s*/?\s*(start_of_turn|end_of_turn|bos|eos|pad|unk)\s*>", re.IGNORECASE)
 
@@ -69,14 +69,18 @@ def build_prompt(
     mode: str = "spontaneous",
     target: ReplyTarget | None = None,
     examples: list[tuple[str, str]] | None = None,
-    dossier: str | None = None,
+    dossiers: list[tuple[str, str]] | None = None,
 ) -> str:
     parts = [SYSTEM_PROMPT]
     if examples:
         shots = "\n\n".join(f"{ctx}\n-> {reply}" for ctx, reply in examples)
         parts.append("Приклади вдалих реплік у цьому чаті:\n" + shots)
-    if dossier and target:
-        parts.append(f"Про {target.username}: {dossier}")
+    for who, notes in dossiers or []:
+        parts.append(f"Про {who}: {notes}")
+    if settings.TEMPORAL_NOTE and settings.PERSONA_FORMAT == "tagged":
+        note = temporal_note(max((m.ts for m in messages if m.ts), default=None), settings.TEMPORAL_TZ)
+        if note:
+            parts.append(note)
     parts.append("Розмова в чаті:\n" + _transcript(messages))
     if settings.PERSONA_FORMAT != "tagged":
         if mode == "addressed" and target:

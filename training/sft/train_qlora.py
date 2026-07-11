@@ -19,6 +19,8 @@ BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "2"))
 GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "4"))
 GGUF_QUANT = os.environ.get("GGUF_QUANT", "q4_k_m")
 MAX_SAMPLES = int(os.environ.get("MAX_SAMPLES", "0"))
+PACKING = os.environ.get("PACKING", "0") == "1"
+RESPONSES_ONLY = os.environ.get("RESPONSES_ONLY", "1") == "1"
 
 
 def _fold_system(messages: list[dict]) -> list[dict]:
@@ -73,6 +75,7 @@ def main() -> None:
         args=SFTConfig(
             dataset_text_field="text",
             max_seq_length=MAX_SEQ_LENGTH,
+            packing=PACKING,
             per_device_train_batch_size=BATCH_SIZE,
             gradient_accumulation_steps=GRAD_ACCUM,
             warmup_steps=10,
@@ -87,6 +90,14 @@ def main() -> None:
             report_to="none",
         ),
     )
+    if RESPONSES_ONLY:
+        from unsloth.chat_templates import train_on_responses_only
+
+        trainer = train_on_responses_only(
+            trainer,
+            instruction_part="<start_of_turn>user\n",
+            response_part="<start_of_turn>model\n",
+        )
     resume = os.environ.get("RESUME_FROM_CHECKPOINT", "")
     if resume in ("1", "true", "auto"):
         trainer.train(resume_from_checkpoint=True)

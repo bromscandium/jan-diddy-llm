@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "jan-diddy-llm"
-version = "3.0.0"
+version = "4.0.0"
 description = "LLM Persona Engine + dataset tooling for the jan-diddy Telegram persona bot"
 authors = ["bromscandium"]
 readme = "README.md"

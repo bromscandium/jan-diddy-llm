@@ -72,6 +72,25 @@ async def fetch_dossier(user_id: int | None) -> str | None:
             await conn.close()
 
 
+async def fetch_dossiers(user_ids: list[int]) -> dict[int, str]:
+    if not user_ids or not settings.DATABASE_URL:
+        return {}
+    conn = None
+    try:
+        conn = await asyncpg.connect(settings.DATABASE_URL)
+        rows = await conn.fetch(
+            "SELECT user_id, notes FROM llm.user_profiles WHERE user_id = ANY($1::bigint[]) AND notes IS NOT NULL",
+            user_ids,
+        )
+        return {r["user_id"]: r["notes"] for r in rows}
+    except Exception as exc:
+        logger.warning(f"dossier batch fetch failed: {exc!r}")
+        return {}
+    finally:
+        if conn is not None:
+            await conn.close()
+
+
 async def fetch_examples(
     chat_id: int | None, top_k: int, query: str = "", target_username: str | None = None
 ) -> list[tuple[str, str]]:

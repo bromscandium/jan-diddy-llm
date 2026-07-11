@@ -4,7 +4,7 @@ LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram per
 
 ## Docs
 - **`DATASET.md`** — data pipeline: parse → clean (media placeholders) → speaker/mood/timestamp-tagged training pairs, scoring/flywheel, preference datasets.
-- **`TRAIN.md`** — QLoRA SFT, export → Ollama, ORPO/KTO, the v3 retrain run order + `PERSONA_FORMAT` flip.
+- **`TRAIN.md`** — QLoRA SFT (packing/response-only), export → Ollama, ORPO/KTO, the v4 retrain run order + `PERSONA_FORMAT` flip.
 - **`engine/README.md`** — serving: request flow, dynamic temperature, per-mode/mood, RAG, reranking, priming, auth.
 - **`OPS.md`** — runbook: `dev.sh`, local dev DB, gotchas.
 - **`ROADMAP.md`** — what's live / gated / awaiting retrain / not built.
@@ -28,10 +28,11 @@ See `OPS.md` for details and gotchas.
 
 ## Dataset → model (summary; full steps in DATASET.md / TRAIN.md)
 ```bash
-poetry run python -m parsing.ingest.parse_export    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…)
-poetry run python -m parsing.sft.build_finetune    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + timestamps)
-# then train per TRAIN.md -> ollama create jan-diddy-v3 -> flip PERSONA_FORMAT=tagged
+poetry run python -m parsing.ingest.parse_export    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…, bot account excluded)
+poetry run python -m parsing.ingest.build_identity  # -> shared/identity.json (@handle -> user_id, for mention dossiers)
+poetry run python -m parsing.sft.build_finetune    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + word-bucket times + temporal + bursts + persona oversample)
+# then train per TRAIN.md -> ollama create jan-diddy-v4 -> flip PERSONA_FORMAT=tagged
 ```
 
 ## Persona format
-The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = current v2, `tagged` = v3: speaker tags + timestamps + mood). Train and serve formats are coupled — flip only with the matching model. Config lives in the `shared/configs/` package (`dataset` · `persona` · `parsing` · `serving`), all `.env`-overridable.
+The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = legacy v2, `tagged` = **v4**: speaker tags + word-bucket relative times (no digits) + a temporal note (час доби/день тижня) + mood + media placeholders + `‖`-joined bursts + @-mention→dossier). Train and serve formats are coupled — flip only with the matching model (the v4 model flip is gated on the retrain, see `ROADMAP.md`). Config lives in the `shared/configs/` package (`dataset` · `persona` · `parsing` · `serving`), all `.env`-overridable.

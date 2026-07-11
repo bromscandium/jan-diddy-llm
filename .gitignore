@@ -29,6 +29,9 @@ unsloth_compiled_cache/
 # generated eval output (contains private chat data)
 eval/review.jsonl
 
+# generated identity map (PII: telegram ids + handles + display names)
+shared/identity.json
+
 # local dev launcher output
 engine.out
 exports/

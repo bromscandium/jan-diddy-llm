@@ -18,7 +18,7 @@ def test_transcript_tagged(monkeypatch):
         ChatMessage(username="Аня", text="привіт", ts=1000, user_id=1),
         ChatMessage(username="Боб", text="хай", ts=2000, user_id=2),
     ]
-    assert P._transcript(msgs) == "[user1] Аня · 16 хв тому: привіт\n[user2] Боб · щойно: хай"
+    assert P._transcript(msgs) == "[user1] Аня · недавно: привіт\n[user2] Боб · щойно: хай"
 
 
 def test_build_prompt_addressed_instruction_flat():

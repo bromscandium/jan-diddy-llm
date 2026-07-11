@@ -14,8 +14,12 @@ RTX 5060 Laptop, **8 GB VRAM**, WSL2. Everything must fit 8 GB. Gotchas:
 - unsloth `FastLanguageModel`, 4-bit QLoRA on `unsloth/gemma-3-4b-it`; frozen base + LoRA (r=16) on `q/k/v/o + gate/up/down`; only adapters train.
 - `SFTTrainer` on chat-templated `{system,user,assistant}` samples (system folded into user via `_fold_system`).
 - Env knobs: `BASE_MODEL`, `OUTPUT_DIR`, `MAX_SEQ_LENGTH=2048`, `EPOCHS=1`, `LORA_R=16`, `LEARNING_RATE=2e-4`, `BATCH_SIZE=2`, `GRAD_ACCUM=4` (eff. 8), `MAX_SAMPLES`. `RESUME_FROM_CHECKPOINT=auto` to resume.
-- Speed: ~3.5 s/it, ~4h15m for 50k. v2 eval: usable(≥3) 84%, good(≥4) 32%, fragments ~2%.
-- The new v3 format (speaker tags + timestamps + mood) is just different text in the same sample structure — `training/sft/train_qlora.py` needs NO change.
+- **v4 efficiency (measured: examples are short — median ~340 tok, p99 ~776 — vs seq 2048, so most of each sequence was padding):**
+  - `RESPONSES_ONLY=1` (default) → `train_on_responses_only(trainer, "<start_of_turn>user\n", "<start_of_turn>model\n")` masks loss to the assistant reply only (was training on full system+context+reply) → gradient focuses on generation, less over-learning of context artifacts (timestamps). This is the main quality lever.
+  - `PACKING=0` (**default off — deliberate**): `PACKING=1` sets `SFTConfig(packing=True)` (~×4-5 fewer steps by packing short chat examples per 2048 block), BUT packing + `train_on_responses_only` is a known-fragile combo — on some unsloth/trl versions it raises during collation or silently unmasks only the first response per packed block (most target tokens dropped from loss = weak fine-tune, no error). **Before enabling: run a ~200-step smoke test with `PACKING=1` and confirm the loss/masked-token count looks right, then flip it on for the full run.** Off by default so a rebuild never silently trains broken.
+  - Full dataset: leave `MAX_SAMPLES` unset (0 = all; v3 used 50k = ~25% coverage). Affordable with packing.
+- Speed (v3, no packing): ~3.5 s/it, ~4h15m for 50k. v2 eval: usable(≥3) 84%, good(≥4) 32%, fragments ~2%.
+- The tagged format (speaker tags + word-bucket times + temporal + mood + bursts) is just different text in the same sample structure — the only `train_qlora.py` changes are the packing/response-only toggles above.
 
 ## Export → Ollama
 - `training/sft/train_qlora.py` merges LoRA → 16-bit HF at `OUTPUT_DIR/gguf` (`MERGE_16BIT=1`). Do NOT do in-process GGUF conversion (OOMs RAM on low-RAM machines).

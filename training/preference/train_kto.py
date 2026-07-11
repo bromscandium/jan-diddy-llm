@@ -6,18 +6,20 @@ load_dotenv()
 
 from unsloth import FastLanguageModel
 from datasets import load_dataset
-from trl import ORPOConfig, ORPOTrainer
+from trl import KTOConfig, KTOTrainer
 
-BASE_MODEL = os.environ.get("ORPO_BASE_MODEL", "training/outputs_v2/gguf")
+BASE_MODEL = os.environ.get("KTO_BASE_MODEL", "training/outputs_v3/gguf")
 MAX_SEQ_LENGTH = int(os.environ.get("MAX_SEQ_LENGTH", "2048"))
-TRAIN_FILE = os.environ.get("ORPO_FILE", "datasets/orpo/train.jsonl")
-OUTPUT_DIR = os.environ.get("ORPO_OUTPUT_DIR", "training/outputs_orpo")
-EPOCHS = float(os.environ.get("ORPO_EPOCHS", "1"))
+TRAIN_FILE = os.environ.get("KTO_FILE", "datasets/kto/train.jsonl")
+OUTPUT_DIR = os.environ.get("KTO_OUTPUT_DIR", "training/outputs_kto")
+EPOCHS = float(os.environ.get("KTO_EPOCHS", "3"))
 LORA_R = int(os.environ.get("LORA_R", "16"))
-LEARNING_RATE = float(os.environ.get("ORPO_LR", "8e-6"))
-BETA = float(os.environ.get("ORPO_BETA", "0.1"))
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "1"))
-GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "8"))
+LEARNING_RATE = float(os.environ.get("KTO_LR", "5e-6"))
+BETA = float(os.environ.get("KTO_BETA", "0.1"))
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "2"))
+GRAD_ACCUM = int(os.environ.get("GRAD_ACCUM", "4"))
+DESIRABLE_WEIGHT = float(os.environ.get("KTO_DESIRABLE_WEIGHT", "1.5"))
+UNDESIRABLE_WEIGHT = float(os.environ.get("KTO_UNDESIRABLE_WEIGHT", "1.0"))
 GGUF_QUANT = os.environ.get("GGUF_QUANT", "q4_k_m")
 
 
@@ -44,14 +46,16 @@ def main() -> None:
 
     dataset = load_dataset("json", data_files=TRAIN_FILE, split="train")
 
-    trainer = ORPOTrainer(
+    trainer = KTOTrainer(
         model=model,
         processing_class=tokenizer,
         train_dataset=dataset,
-        args=ORPOConfig(
+        args=KTOConfig(
             max_length=MAX_SEQ_LENGTH,
             max_prompt_length=MAX_SEQ_LENGTH // 2,
             beta=BETA,
+            desirable_weight=DESIRABLE_WEIGHT,
+            undesirable_weight=UNDESIRABLE_WEIGHT,
             per_device_train_batch_size=BATCH_SIZE,
             gradient_accumulation_steps=GRAD_ACCUM,
             warmup_steps=5,
@@ -75,7 +79,7 @@ def main() -> None:
     if os.environ.get("MERGE_16BIT", "1") == "1":
         model.save_pretrained_merged(merged_dir, tokenizer, save_method="merged_16bit")
         print(f"Merged 16-bit model saved to {merged_dir}")
-        print("Now run:  training/export_gguf.sh  (point it at outputs_orpo)")
+        print("Now run:  training/export_gguf.sh  (point it at outputs_kto)")
 
 
 if __name__ == "__main__":

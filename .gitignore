@@ -29,8 +29,7 @@ unsloth_compiled_cache/
 # generated eval output (contains private chat data)
 eval/review.jsonl
 
-# local dev launcher
-dev.sh
+# local dev launcher output
 engine.out
 exports/
 .env.dev

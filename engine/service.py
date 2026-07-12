@@ -22,8 +22,8 @@ def _prime(messages: list[ChatMessage]) -> str | None:
         return None
     if persona.MOOD_TOKENS:
         mood = detect_mood(" ".join(m.text for m in messages))
-        return f"[{persona.PERSONA_SPEAKER_ID} mood:{mood}] {persona.PERSONA_DISPLAY}: "
-    return f"[{persona.PERSONA_SPEAKER_ID}] {persona.PERSONA_DISPLAY}: "
+        return f"[{persona.PERSONA_SPEAKER_ID} mood:{mood}] {persona.PERSONA_DISPLAY}:"
+    return f"[{persona.PERSONA_SPEAKER_ID}] {persona.PERSONA_DISPLAY}:"
 
 
 async def _rewrite(seed: str) -> str:

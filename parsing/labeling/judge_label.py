@@ -7,6 +7,8 @@ import asyncpg
 import httpx
 
 from shared.configs import parsing
+from shared.logger import logger
+from shared.prompts import JUDGE_SYSTEM, JUDGE_USER
 
 OLLAMA_URL = parsing.OLLAMA_URL
 JUDGE_MODEL = parsing.JUDGE_MODEL
@@ -14,14 +16,6 @@ JUDGE_LIMIT = parsing.JUDGE_LIMIT
 OUT_FILE = parsing.JUDGE_FILE
 
 _QUERY = "SELECT id, context, reply, score FROM llm.successful_dialogs WHERE context <> '' AND reply <> '' ORDER BY id"
-
-_SYSTEM = (
-    "Ти суворий оцінювач реплік у неформальному українському студентському чаті. "
-    "Оцінюєш ВІДПОВІДЬ бота в контексті розмови. Гумор, мат, іронія — це нормально й часто добре. "
-    "Погана відповідь — нудна, недоречна, не в тему, беззмістовна або поза характером. "
-    "Поверни СТРОГО JSON без пояснень: "
-    '{"funny":0-5,"on_point":0-5,"in_character":0-5,"verdict":"good|neutral|bad"}'
-)
 
 _JSON = re.compile(r"\{.*\}", re.DOTALL)
 
@@ -37,10 +31,10 @@ def _judge_score(j: dict) -> int:
 
 
 async def _judge(client: httpx.AsyncClient, context: str, reply: str) -> dict | None:
-    prompt = f"Контекст розмови:\n{context}\n\nВідповідь бота:\n{reply}"
+    prompt = JUDGE_USER.format(context=context, reply=reply)
     payload = {
         "model": JUDGE_MODEL,
-        "messages": [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": prompt}],
+        "messages": [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": prompt}],
         "stream": False,
         "options": {"temperature": 0.0},
         "format": "json",
@@ -81,8 +75,8 @@ async def main() -> None:
                 }
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 if done % 25 == 0:
-                    print(f"judged {done}/{len(rows)} (ok {ok})")
-    print(f"done: {ok}/{len(rows)} judged -> {OUT_FILE}")
+                    logger.info(f"judged {done}/{len(rows)} (ok {ok})")
+    logger.info(f"done: {ok}/{len(rows)} judged -> {OUT_FILE}")
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ def test_build_prompt_contains_transcript_and_persona():
     prompt = build_prompt(msgs)
     assert "Вадим: привіт" in prompt
     assert "Боб: як діла" in prompt
-    assert "геймер" in prompt
+    assert "Ян Дідді" in prompt
 
 
 def test_generate_reply(monkeypatch):

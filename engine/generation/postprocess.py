@@ -1,0 +1,46 @@
+import re
+
+_SPEAKER_LINE = re.compile(r"\n[^\n:]{1,32}:\s")
+_MENTION = re.compile(r"@\w*")
+_HAS_ALNUM = re.compile(r"[^\W_]", re.UNICODE)
+_GIBBERISH = re.compile(r"\S{25,}")
+_MAX_LINES = 2
+_MAX_CHARS = 220
+
+
+def trim_partial_word(text: str) -> str:
+    text = text.rstrip()
+    if not text or text[-1] in ".!?,;:…":
+        return text
+    i = text.rfind(" ")
+    return text[:i].rstrip() if i > 0 else text
+
+
+def _cap_length(text: str) -> str:
+    if len(text) <= _MAX_CHARS:
+        return text
+    window = text[:_MAX_CHARS]
+    cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if cut < 40:
+        cut = window.rfind(" ")
+    return window[: cut + 1 if cut > 0 else _MAX_CHARS].rstrip()
+
+
+def postprocess(text: str) -> str:
+    match = _SPEAKER_LINE.search(text)
+    if match:
+        text = text[: match.start()]
+    gib = _GIBBERISH.search(text)
+    if gib:
+        text = text[: gib.start()]
+    text = _MENTION.sub("", text)
+    text = re.sub(r"(..)\1{3,}", r"\1\1", text)
+    text = re.sub(r"(.)\1{4,}", r"\1\1\1", text)
+    text = re.sub(r"\s+([,.!?;:])", r"\1", text)
+    lines = [re.sub(r"^[\s,;:—-]+", "", ln).strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if ln][:_MAX_LINES]
+    text = "\n".join(lines)
+    text = re.sub(r"[ \t]{2,}", " ", text).strip()
+    if not _HAS_ALNUM.search(text):
+        return ""
+    return _cap_length(text)

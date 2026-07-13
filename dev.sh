@@ -4,11 +4,23 @@ set -uo pipefail
 LLM="$(cd "$(dirname "$0")" && pwd)"
 BOT="$(cd "$LLM/../jan-diddy" && pwd)"
 COMPOSE="docker compose --project-directory $BOT -f $BOT/docker-compose.yml -f $BOT/docker-compose.dev.yml"
-LOCAL_DB="postgresql://postgres:postgres@localhost:5433/bot_db"
+ENV_DEV="$LLM/.env.dev"
+SESSION="jandiddy-dev"
+
+if [ -f "$ENV_DEV" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_DEV"
+    set +a
+    echo "loaded env: .env.dev"
+else
+    echo "WARNING: $ENV_DEV missing — falling back to process env"
+fi
 
 cleanup() {
     echo ""
     echo "stopping engine + bot..."
+    tmux kill-session -t "$SESSION" 2>/dev/null || true
     kill "$ENGINE_PID" 2>/dev/null || true
     kill "$TAIL_PID" 2>/dev/null || true
     $COMPOSE stop
@@ -28,8 +40,7 @@ done
 
 echo "starting engine on :8000 (local db) ..."
 cd "$LLM"
-PYTHONPATH="$LLM" OLLAMA_KEEP_ALIVE=1h DATABASE_URL="$LOCAL_DB" \
-    poetry run python -m uvicorn engine.main:app --host 0.0.0.0 --port 8000 > "$LLM/engine.out" 2>&1 &
+PYTHONPATH="$LLM" poetry run python -m uvicorn engine.main:app --host 0.0.0.0 --port 8000 > "$LLM/engine.out" 2>&1 &
 ENGINE_PID=$!
 
 for _ in $(seq 1 30); do curl -s http://localhost:8000/health >/dev/null 2>&1 && break; sleep 1; done
@@ -42,7 +53,6 @@ echo "engine up: $(curl -s http://localhost:8000/health)"
 
 echo "starting bot ..."
 $COMPOSE up -d --build bot
-
 for _ in $(seq 1 15); do
     docker ps --filter name=jan_diddy_bot --format '{{.Status}}' | grep -q Up && break
     sleep 1
@@ -51,7 +61,30 @@ docker exec jan_diddy_bot sh -c \
     'curl -s "https://api.telegram.org/bot$BOT_TOKEN/deleteWebhook?drop_pending_updates=false" >/dev/null 2>&1' \
     && echo "webhook cleared (polling ready)"
 
-echo "running (local db). Ctrl+C to stop both. tailing engine + bot logs:"
-stdbuf -oL tail -n0 -F "$LLM/engine.out" | sed -u 's/^/[engine] /' &
-TAIL_PID=$!
-$COMPOSE logs -f --no-log-prefix bot 2>&1 | sed -u 's/^/[bot] /'
+if command -v tmux >/dev/null 2>&1; then
+    tmux kill-session -t "$SESSION" 2>/dev/null || true
+    tmux new-session -d -s "$SESSION"
+    tmux set-option -t "$SESSION" mouse on
+    tmux set-option -t "$SESSION" pane-border-status top
+    tmux set-option -t "$SESSION" pane-border-format " #{pane_title} "
+    tmux set-option -t "$SESSION" status-style "bg=colour24 fg=colour255"
+    tmux set-option -t "$SESSION" status-left "#[bold] JánDiddy dev #[default]"
+    tmux set-option -t "$SESSION" status-right " engine :8000 · db :5433 · Ctrl+C stops · %H:%M "
+    tmux set-option -t "$SESSION" status-left-length 30
+
+    tmux send-keys -t "$SESSION" "tail -n 200 -F '$LLM/engine.out'" C-m
+    tmux select-pane -t "$SESSION" -T "🚀 ENGINE (:8000, local db)"
+    tmux split-window -h -t "$SESSION"
+    tmux send-keys -t "$SESSION" "$COMPOSE logs -f --tail 200 --no-log-prefix bot" C-m
+    tmux select-pane -t "$SESSION" -T "🤖 BOT (docker)"
+
+    echo "opening dashboard (tmux). detach: Ctrl+b then d · stop stack: Ctrl+C"
+    tmux attach -t "$SESSION"
+    cleanup
+else
+    echo "tmux not found — install it for the split dashboard:  sudo apt install tmux"
+    echo "running interleaved logs. Ctrl+C to stop both."
+    stdbuf -oL tail -n0 -F "$LLM/engine.out" | sed -u 's/^/[engine] /' &
+    TAIL_PID=$!
+    $COMPOSE logs -f --no-log-prefix bot 2>&1 | sed -u 's/^/[bot] /'
+fi

@@ -4,12 +4,12 @@
 # unsloth's in-process GGUF export OOM-kills on low-RAM machines during the bf16
 # conversion. llama.cpp's converter loads tensors lazily, so it survives here.
 #
-# Usage:  training/export_gguf.sh [SRC_DIR] [QUANT]
+# Usage:  training/scripts/export_gguf.sh [SRC_DIR] [QUANT]
 #   SRC_DIR  merged 16-bit HF model dir   (default: training/outputs/gguf)
 #   QUANT    llama-quantize type          (default: q4_k_m)
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
 
 SRC="${1:-training/outputs/gguf}"

@@ -17,11 +17,11 @@ Live chat (bot)
   → build_kto.py / build_orpo.py            preference datasets
 ```
 
-## Canonical formats (single source: `shared/rendering.py`, `shared/mood.py`)
+## Canonical formats (single source: `shared/rendering.py`, `shared/lexicon.py`, `shared/prompts.py`)
 - **Context line**: `[<from_id>] <display> · <rel_time>: <text>` — rel_time is a **word bucket, no digits** (`щойно` <1min / `недавно` <1h / `давно` <1d / `дуже давно`). Gap line `— велика пауза —` when consecutive Δ ≥ `GAP_THRESHOLD_MIN`. **(v4: was numeric `N хв тому` — digits flooded context and drove a numeric/topic-fixation bias; word buckets keep the staleness signal with no digits.)**
 - **Temporal note**: one line `Зараз <час доби>, <день тижня>.` prepended to the user turn — `time_of_day`/`day_of_week` from the target's real `ts` in `Europe/Bratislava` (DST-aware, word-valued). Dense per-example signal (varies), unlike the constant system prompt.
-- **Target**: `[<from_id> mood:<m>] <display>: <text>` — mood ∈ {toxic, nerd, funny, based, neutral} via `detect_mood`. **Multi-message bursts**: same author's consecutive messages (Δ ≤ `BURST_WINDOW_SEC`, up to `BURST_MAX`) are joined into ONE target by sentinel `‖` (`BURST_SEP`); the bot splits on it when sending 2-3 messages.
-- **Media**: non-text kept as `[фото]/[стікер]/[гіф]/[голосове]/[відео]/[аудіо]` (context only, never a target).
+- **Target**: `[<from_id> mood:<m>] <display>: <text>` — mood via `detect_mood` (`shared/lexicon.py`; ∈ toxic/nerd/funny/based/sad/empathy/boring/angry/lovely/neutral). **One message = one target** (bursts removed in v5 — like v3; the model generates a single reply within the token budget).
+- **Media**: non-text kept as `[фото]/[стікер <emoji>]/[гіф]/[голосове]/[відео]/[аудіо]` (context only, never a target). Stickers surface their `sticker_emoji` so the model can react to the sticker's meaning.
 - **Speaker identity**: stable `from_id` (`user{N}`, == bot runtime `user_id`), NOT the renameable display name.
 - The format is consumed at inference/flywheel too (gated `PERSONA_FORMAT`, flat|tagged) — see `TRAIN.md` for the flip.
 
@@ -31,7 +31,7 @@ Live chat (bot)
 
 ## Context construction (`build_finetune.py`)
 - `_build_context`: walk `reply_to` ancestry up to `REPLY_CHAIN_DEPTH` (same topic, ts≤target) + last `CONTEXT_WINDOW` ambient, dedup by id, sort (ts,id), truncate to `CONTEXT_BUDGET_MESSAGES`. (72.5% of messages have `reply_to` → chain matters.)
-- Targets: every non-media message (also skipping `BOT_EXCLUDE_ID`) passing length/symbol filters, tagged `[from_id mood] display:`, with same-author bursts joined by `‖`. All authors are targets; **the persona voice (`PERSONA_SPEAKER_ID`) is oversampled ×`PERSONA_OVERSAMPLE`** into train (was 16.7% of targets → muddy collective voice; oversample sharpens it). Oversampling is train-only.
+- Targets: every non-media message (also skipping `BOT_EXCLUDE_ID`) passing length/symbol filters, tagged `[from_id mood] display:` (one message per target). All authors are targets; **the persona voice (`PERSONA_SPEAKER_ID`) is oversampled ×`PERSONA_OVERSAMPLE`** into train (was 16.7% of targets → muddy collective voice; oversample sharpens it). Oversampling is train-only.
 - Split: `val` if `id % round(1/VAL_RATIO) == 0`, else `train`. Exact dedup by `hash(context,target)`.
 - Tiny topics (< `TOPIC_MIN_MESSAGES`) dropped (e.g. ASAP=9, FII=295); General (~48%) kept.
 
@@ -55,7 +55,7 @@ Live chat (bot)
 
 ## Config knobs (`shared/configs/`)
 Split by domain (pydantic, `.env`-overridable via `from shared.configs import dataset, persona, parsing`):
-- **dataset**: `CONTEXT_WINDOW=6`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=12`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`, `BOT_EXCLUDE_ID=user8150451385`, `PERSONA_OVERSAMPLE=3`, `BURST_WINDOW_SEC=90`, `BURST_MAX=3`.
+- **dataset**: `CONTEXT_WINDOW=10`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=18`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`, `BOT_EXCLUDE_ID=user8150451385`, `PERSONA_OVERSAMPLE=3`, `REPLY_MAX_GAP_SEC=120`. (v5: window widened for seq 1536.) **Target filter**: a message is a target only if it's a **reply** — has `reply_to` OR within `REPLY_MAX_GAP_SEC` of the previous message; isolated cold-openers after a silence are context-only.
 - **persona**: `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `TEMPORAL_NOTE=true`, `TEMPORAL_TZ=Europe/Bratislava`, `PERSONA_SPEAKER_ID/DISPLAY` (neutral defaults in code — `user0`/`persona`; real values only in gitignored `.env`).
 - **parsing**: `OLLAMA_URL`, `EMBED_MODEL`, `DATABASE_URL`, `ORPO_*`, `KTO_*`, `JUDGE_*`, `DOSSIER_*`, `DEDUP_*`, `PPL_*`.
 
@@ -67,9 +67,9 @@ Keyword classifiers (mood/mode/temperature) are data-driven: `shared/lexicon.jso
 | Context line + gap + word-bucket rel-time | ✓ | ✓ | ✓ | ✓ |
 | Temporal note `Зараз …` | user turn | build_prompt (tagged) | — | — |
 | Speaker `[from_id] name` + mood | target | prime+strip | context | completion |
-| Burst sentinel `‖` | target join | reply split (bot send) | — | completion |
-| Media placeholders | clean.py | live media_listener | live media_listener | — |
-Rendering is duplicated: `shared/rendering.py` (llm) and `app/persona/services/rendering.py` (bot) — no shared package; **edit both** (`relative_time`/`gap_marker`/`BURST_SEP` mirrored; temporal helpers are llm-only since the bot doesn't assemble the served prompt).
+| Reply marker `↩<parent>` (v5, `REPLY_MARKERS`) | context | context (tagged) | context | — |
+| Media placeholders (incl. `[стікер <emoji>]`) | clean.py | live media_listener | live media_listener | — |
+Rendering is duplicated: `shared/rendering.py` (llm) and `app/persona/services/rendering.py` (bot) — no shared package; **edit both** (`relative_time`/`gap_marker`/`render_line` reply-marker mirrored; temporal helpers are llm-only since the bot doesn't assemble the served prompt). Bot must render incoming stickers as `[стікер <emoji>]` to match.
 
 ## Build order
 1. `python -m parsing.ingest.parse_export` → clean (with media, bot-excluded). **Clear `datasets/clean/` first on a format change** — `_load_clean` merges all versions by id, so stale files would reintroduce excluded messages.

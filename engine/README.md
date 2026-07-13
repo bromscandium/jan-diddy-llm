@@ -6,15 +6,17 @@ FastAPI microservice: `POST /v1/generate-reply` takes recent chat messages and r
 ```
 engine/
 ├── main.py              FastAPI app + lifespan
-├── routes.py            /health, /v1/generate-reply (+ verify_secret)
+├── routes.py            /health, /v1/generate-reply, /v1/react (+ verify_secret)
 ├── service.py           generate_reply orchestration (prime/strip, dossiers, candidates)
-├── backends.py          ollama /api/generate raw prefill + gemini + get_backend()
-├── retrieval.py         asyncpg reads: RAG (llm.successful_dialogs, pgvector) + fetch_dossiers
-├── schemas.py           ChatMessage{username,text,ts,user_id}, ReplyTarget, GenerateRequest/Response
+├── reaction.py          pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
+├── backends/            ollama (/api/generate raw prefill) + gemini + get_backend()
+├── retrieval/           asyncpg reads: examples (RAG, pgvector) + dossiers + embed/db
+├── schemas.py           ChatMessage{username,text,ts,user_id,message_id,reply_to}, ReplyTarget, GenerateRequest/Response
 └── generation/
-    ├── prompt.py        build_prompt + _transcript + temporal note + detect_mode
+    ├── prompt.py        build_prompt + _transcript + temporal note + reply markers
     ├── tuning.py        pick_temperature (dynamic, whole-context)
-    └── rerank.py        pick_best over k candidates (bge-m3 relevance + anti-fragment)
+    ├── rerank.py        pick_best over k candidates (bge-m3 relevance + anti-fragment)
+    └── postprocess.py   trim/cap/gibberish guards on the raw generation
 ```
 Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine-local file.
 
@@ -25,14 +27,17 @@ Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine
 4. **Prompt** (`build_prompt`): system persona + optional few-shot + dossiers + (tagged) a `Зараз <час доби>, <день тижня>.` temporal note + `Розмова в чаті:` transcript. Format depends on `PERSONA_FORMAT`.
 5. **Dynamic temperature** (`pick_temperature`): scans the whole context, range `TEMP_MIN`..`TEMP_MAX` (playful → hotter, serious/questions → cooler).
 6. **Candidates + rerank**: generate `NUM_CANDIDATES` (2) with different seeds, `pick_best` picks the most relevant/cleanest.
-7. Return one reply (tagged: `‖`-joined bursts; the bot splits them into separate messages).
+7. Return one reply (single message — bursts removed in v5).
 
 ## PERSONA_FORMAT (flat | tagged)
 - **flat** (default, current live v2 model): `username: text` transcript; per-mode instruction appended (`detect_mode` → question/opinion/banter/greet/absurd/default).
-- **tagged** (v4 format): speaker+time+mood transcript `[from_id] name · <bucket>: text` where `<bucket>` is a word (`щойно/недавно/давно/дуже давно`, **no digits** — v3's numeric `N хв тому` drove a numeric/topic-fixation bias), gap markers `— велика пауза —`, a `Зараз <час доби>, <день тижня>.` temporal note (Europe/Bratislava, DST-aware), and same-author bursts joined by `‖`. Assistant is **primed** with `[PERSONA_SPEAKER_ID mood:<detected>] PERSONA_DISPLAY: ` (via ollama `/api/generate` raw prefill), the prefix is stripped, and @-mentions are resolved to per-user dossiers. Mood from context (`shared/mood.detect_mood`). **Flip only with the matching retrained model** (the v4 model flip is gated on the retrain, see `TRAIN.md`) — flat↔tagged is train/serve-coupled.
+- **tagged** (v4 format): speaker+time+mood transcript `[from_id] name · <bucket>: text` where `<bucket>` is a word (`щойно/недавно/давно/дуже давно`, **no digits** — v3's numeric `N хв тому` drove a numeric/topic-fixation bias), gap markers `— велика пауза —`, a `Зараз <час доби>, <день тижня>.` temporal note (Europe/Bratislava, DST-aware), optional `↩<parent>` reply markers (`REPLY_MARKERS`), and `[стікер <emoji>]` media placeholders. Assistant is **primed** with `[PERSONA_SPEAKER_ID mood:<detected>] PERSONA_DISPLAY:` (via ollama `/api/generate` raw prefill), the prefix is stripped, and @-mentions are resolved to per-user dossiers. Mood from context (`shared/lexicon.detect_mood`). Prompt content (system/instructions/headers) lives in `shared/prompts.py`. **Flip only with the matching retrained model** (the v4 model flip is gated on the retrain, see `TRAIN.md`) — flat↔tagged is train/serve-coupled.
+
+## Emoji reaction (`/v1/react`)
+`POST /v1/react` (`ReactRequest{messages, chat_id?}` → `ReactResponse{emoji|null}`): the model picks ONE emoji from `REACT_EMOJIS` (config, small Telegram-valid set) as a reaction to the last message, or `null` if none fits. Prompt in `shared/prompts.py` (`REACT_SYSTEM`/`REACT_USER`); generation bypasses reply-postprocess (`clean=False`) since emoji-only output has no alnum. The bot calls this, then `setMessageReaction`.
 
 ## Auth
-`POST /v1/generate-reply` requires header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
+Both `/v1/generate-reply` and `/v1/react` require header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
 
 ## Run locally
 Use the repo `dev.sh` (brings up engine+bot+DB+Ollama) — see `OPS.md`. Standalone:

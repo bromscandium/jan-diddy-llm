@@ -30,9 +30,9 @@ See `OPS.md` for details and gotchas.
 ```bash
 poetry run python -m parsing.ingest.parse_export    # dirty/ -> clean/ (media kept as [фото]/[стікер]/…, bot account excluded)
 poetry run python -m parsing.ingest.build_identity  # -> shared/identity.json (@handle -> user_id, for mention dossiers)
-poetry run python -m parsing.sft.build_finetune    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + word-bucket times + temporal + bursts + persona oversample)
+poetry run python -m parsing.sft.build_finetune    # clean/ -> datasets/finetune/train.jsonl (tagged + mood + reply-chain + word-bucket times + temporal + persona oversample; one message per target)
 # then train per TRAIN.md -> ollama create jan-diddy-v4 -> flip PERSONA_FORMAT=tagged
 ```
 
 ## Persona format
-The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = legacy v2, `tagged` = **v4**: speaker tags + word-bucket relative times (no digits) + a temporal note (час доби/день тижня) + mood + media placeholders + `‖`-joined bursts + @-mention→dossier). Train and serve formats are coupled — flip only with the matching model (the v4 model flip is gated on the retrain, see `ROADMAP.md`). Config lives in the `shared/configs/` package (`dataset` · `persona` · `parsing` · `serving`), all `.env`-overridable.
+The engine serves two formats gated by `PERSONA_FORMAT` (`flat` = legacy v2, `tagged` = **v4/v5**: speaker tags + word-bucket relative times (no digits) + a temporal note (час доби/день тижня) + mood + media placeholders (incl. `[стікер <emoji>]`) + `↩` reply markers + @-mention→dossier; single-message replies). Train and serve formats are coupled — flip only with the matching model (gated on the retrain, see `ROADMAP.md`). Config lives in the `shared/configs/` package (`dataset` · `persona` · `parsing` · `serving` · `training` · `eval`), all `.env`-overridable; bot/LLM prompt content in `shared/prompts.py`.

@@ -3,7 +3,6 @@ from zoneinfo import ZoneInfo
 
 from shared.identity import mentioned_user_ids, resolve_handle
 from shared.rendering import (
-    BURST_SEP,
     day_of_week,
     gap_marker,
     relative_time,
@@ -43,6 +42,11 @@ def test_render_line_with_and_without_ts():
     assert render_line("user1", "Аня", None, None, "хай") == "[user1] Аня: хай"
 
 
+def test_render_line_reply_marker():
+    assert render_line("user2", "Боб", 1000, 5000, "ок", reply_to="Аня") == "[user2] Боб ↩Аня · давно: ок"
+    assert render_line("user2", "Боб", None, None, "ок", reply_to="Аня") == "[user2] Боб ↩Аня: ок"
+
+
 def test_target_line_mood():
     assert target_line("user1", "Аня", "текст", mood="funny") == "[user1 mood:funny] Аня: текст"
     assert target_line("user1", "Аня", "текст") == "[user1] Аня: текст"
@@ -75,11 +79,6 @@ def test_temporal_note():
     assert temporal_note(noon) == "Зараз день, четвер."
     assert temporal_note(0) == ""
     assert temporal_note(None) == ""
-
-
-def test_burst_sep_round_trip():
-    assert BURST_SEP == "‖"
-    assert f"а{BURST_SEP}бе{BURST_SEP}ве".split(BURST_SEP) == ["а", "бе", "ве"]
 
 
 def test_mentions_no_match_is_empty():

@@ -16,8 +16,9 @@ _MEDIA_TYPES = {
 
 
 def _media_placeholder(msg: dict) -> str | None:
-    if msg.get("sticker_emoji") is not None:
-        return "[стікер]"
+    emoji = msg.get("sticker_emoji")
+    if emoji is not None:
+        return f"[стікер {emoji}]" if emoji else "[стікер]"
     mt = msg.get("media_type")
     if mt in _MEDIA_TYPES:
         return _MEDIA_TYPES[mt]

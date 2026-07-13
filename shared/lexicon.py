@@ -42,3 +42,11 @@ def first_match(text: str, category: str, default: str) -> str:
         if any(p.search(low) for p in _patterns(category, group)):
             return group
     return default
+
+
+def detect_mood(text: str) -> str:
+    return first_match(text, "mood", "neutral")
+
+
+def detect_mode(text: str) -> str:
+    return first_match(text, "mode", "default")

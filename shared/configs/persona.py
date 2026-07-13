@@ -9,3 +9,4 @@ class PersonaSettings(BaseConfig):
     GAP_THRESHOLD_MIN: int = 30
     TEMPORAL_NOTE: bool = True
     TEMPORAL_TZ: str = "Europe/Bratislava"
+    REPLY_MARKERS: bool = True

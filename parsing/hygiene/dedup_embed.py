@@ -6,6 +6,7 @@ import re
 import httpx
 
 from shared.configs import parsing
+from shared.logger import logger
 from shared.rendering import strip_speaker_prefix
 
 OLLAMA_URL = parsing.OLLAMA_URL
@@ -82,12 +83,14 @@ async def main() -> None:
                 ref_vecs.append(v)
         kept = survivors
     elif EMBED_MAX:
-        print(f"skip embedding dedup: {len(kept)} survivors > cap {EMBED_MAX}")
+        logger.info(f"skip embedding dedup: {len(kept)} survivors > cap {EMBED_MAX}")
 
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         for s in kept:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    print(f"kept {len(kept)}/{len(samples)} (normalized dropped {n_norm}, embedding dropped {n_embed}) -> {OUT_FILE}")
+    logger.info(
+        f"kept {len(kept)}/{len(samples)} (normalized dropped {n_norm}, embedding dropped {n_embed}) -> {OUT_FILE}"
+    )
 
 
 if __name__ == "__main__":

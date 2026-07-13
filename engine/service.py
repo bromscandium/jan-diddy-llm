@@ -7,7 +7,7 @@ from engine.schemas import ChatMessage, GenerateRequest, ReplyTarget
 from shared.configs import persona
 from shared.configs import serving as settings
 from shared.identity import display_for, mentioned_user_ids
-from shared.mood import detect_mood
+from shared.lexicon import detect_mood
 from shared.rendering import strip_speaker_prefix
 
 

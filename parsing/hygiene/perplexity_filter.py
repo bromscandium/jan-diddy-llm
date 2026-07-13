@@ -4,6 +4,7 @@ import torch
 from unsloth import FastLanguageModel
 
 from shared.configs import parsing
+from shared.logger import logger
 
 BASE_MODEL = parsing.PPL_MODEL
 IN_FILE = parsing.PPL_IN
@@ -36,7 +37,7 @@ def main() -> None:
             loss = model(ids, labels=ids).loss
         scored.append((float(loss), s))
         if i % 500 == 0:
-            print(f"scored {i}/{len(samples)}")
+            logger.info(f"scored {i}/{len(samples)}")
 
     scored.sort(key=lambda x: x[0])
     cutoff = int(len(scored) * (1 - DROP_PCT / 100))
@@ -46,7 +47,9 @@ def main() -> None:
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         for s in kept:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    print(f"kept {len(kept)}/{len(samples)} (dropped {dropped} highest-perplexity, top {DROP_PCT}%) -> {OUT_FILE}")
+    logger.info(
+        f"kept {len(kept)}/{len(samples)} (dropped {dropped} highest-perplexity, top {DROP_PCT}%) -> {OUT_FILE}"
+    )
 
 
 if __name__ == "__main__":

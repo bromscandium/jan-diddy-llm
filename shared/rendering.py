@@ -4,9 +4,7 @@ from zoneinfo import ZoneInfo
 
 _PREFIX = re.compile(r"^\[user[^\]]*\]\s*[^:\n]{0,40}:\s*")
 
-BURST_SEP = "‖"
-
-_DOW = ["понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота", "неділя"]
+_DOW =["понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота", "неділя"]
 
 
 def speaker_label(from_id: str | None, display: str) -> str:
@@ -27,8 +25,17 @@ def gap_marker(delta_seconds: int) -> str:
     return "— велика пауза —"
 
 
-def render_line(from_id: str | None, display: str, ts: int | None, anchor_ts: int | None, text: str) -> str:
+def render_line(
+    from_id: str | None,
+    display: str,
+    ts: int | None,
+    anchor_ts: int | None,
+    text: str,
+    reply_to: str | None = None,
+) -> str:
     label = speaker_label(from_id, display)
+    if reply_to:
+        label = f"{label} ↩{reply_to}"
     if ts and anchor_ts:
         return f"{label} · {relative_time(max(0, anchor_ts - ts))}: {text}"
     return f"{label}: {text}"

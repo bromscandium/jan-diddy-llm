@@ -1,20 +1,13 @@
 import json
 import os
-import urllib.request
 import urllib.error
+import urllib.request
+
+from shared.configs import evals, serving
+from shared.logger import logger
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = os.environ.get("ENGINE_URL", "http://localhost:8000") + "/v1/generate-reply"
-
-
-def _secret() -> str:
-    path = os.path.join(ROOT, ".env")
-    if not os.path.exists(path):
-        return ""
-    for line in open(path):
-        if line.startswith("ENGINE_SECRET="):
-            return line.split("=", 1)[1].strip()
-    return ""
+URL = evals.ENGINE_URL + "/v1/generate-reply"
 
 
 def _call(case: dict) -> str:
@@ -26,12 +19,11 @@ def _call(case: dict) -> str:
     }
     data = json.dumps(payload).encode()
     headers = {"content-type": "application/json"}
-    secret = _secret()
-    if secret:
-        headers["X-Engine-Secret"] = secret
+    if serving.ENGINE_SECRET:
+        headers["X-Engine-Secret"] = serving.ENGINE_SECRET
     req = urllib.request.Request(URL, data=data, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=serving.REQUEST_TIMEOUT) as resp:
             return json.loads(resp.read()).get("reply", "")
     except urllib.error.HTTPError as e:
         return f"<HTTP {e.code}>"
@@ -56,7 +48,7 @@ def main() -> None:
     for case in cases:
         reply = _call(case)
         oneline = reply.replace("\n", " | ")
-        print(f"[{_flags(reply):<12}] {case['name']:<20} -> {oneline}")
+        logger.info(f"[{_flags(reply):<12}] {case['name']:<20} -> {oneline}")
 
 
 if __name__ == "__main__":

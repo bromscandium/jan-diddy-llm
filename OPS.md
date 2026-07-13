@@ -6,12 +6,13 @@ Running jan-diddy locally (bot + engine + local DB) and the gotchas that bite. E
 ```
 cd ~/Repositories/jan-diddy-llm && ./dev.sh
 ```
-`dev.sh` (gitignored) brings up the whole local stack and tails logs; **Ctrl+C stops all of it**:
-1. local **pgvector Postgres** + Redis (via `jan-diddy/docker-compose.dev.yml`), waits for DB health
-2. **engine** on `:8000` (host, `DATABASE_URL=…@localhost:5433`), waits for `/health`
-3. **bot** (docker, `.env.dev` → `db:5432`), builds + starts
-4. clears the Telegram webhook **from inside the container** (polling needs it gone)
-5. tails `[engine]` + `[bot]` logs interleaved
+`dev.sh` (committed) brings up the whole local stack and opens a **tmux dashboard**; **Ctrl+C stops all of it**:
+1. loads **`.env.dev`** by default (`set -a; source .env.dev`) → engine picks up local DB + dev config; no cloud `.env` needed
+2. local **pgvector Postgres** + Redis (via `jan-diddy/docker-compose.dev.yml`), waits for DB health
+3. **engine** on `:8000` (host process → `$LLM/engine.out`), waits for `/health`
+4. **bot** (docker, `.env.dev` overlay → `db:5432`), builds + starts
+5. clears the Telegram webhook **from inside the container** (polling needs it gone)
+6. opens a **two-pane tmux dashboard** — left `🚀 ENGINE` (tails `engine.out`), right `🤖 BOT` (docker logs). Mouse on; detach `Ctrl+b d`, stop stack `Ctrl+C`. If `tmux` is absent (`sudo apt install tmux`) it falls back to interleaved `[engine]`/`[bot]` tail.
 
 ## Topology
 | Component | Where | DB |

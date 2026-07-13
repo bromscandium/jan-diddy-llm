@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import ijson
@@ -86,7 +87,8 @@ def parse_export(export_dir: Path, out_jsonl: Path, out_log: Path) -> tuple[int,
 
 
 def _next_version(clean_dir: Path, base: str) -> int:
-    return len(list(clean_dir.glob(f"{base}_v*.jsonl"))) + 1
+    vers = [int(m.group(1)) for fp in clean_dir.glob(f"{base}_v*.jsonl") if (m := re.search(r"_v(\d+)\.jsonl$", fp.name))]
+    return max(vers, default=0) + 1
 
 
 def main() -> None:

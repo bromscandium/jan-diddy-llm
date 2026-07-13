@@ -6,6 +6,8 @@ class ChatMessage(BaseModel):
     text: str
     ts: int | None = None
     user_id: int | None = None
+    message_id: int | None = None
+    reply_to: int | None = None
 
 
 class ReplyTarget(BaseModel):
@@ -24,3 +26,12 @@ class GenerateRequest(BaseModel):
 
 class GenerateResponse(BaseModel):
     reply: str
+
+
+class ReactRequest(BaseModel):
+    messages: list[ChatMessage]
+    chat_id: int | None = None
+
+
+class ReactResponse(BaseModel):
+    emoji: str | None = None

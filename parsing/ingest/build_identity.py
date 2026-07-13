@@ -77,7 +77,7 @@ def build() -> None:
 
     id_to_display = {str(uid): c.most_common(1)[0][0] for uid, c in id_display.items()}
     out = {"handle_to_id": handle_to_id, "id_to_display": id_to_display}
-    _OUT.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
+    _OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     logger.info(f"wrote {_OUT}: {len(handle_to_id)}/{len(handles)} handles resolved, {len(id_to_display)} users")
 
 

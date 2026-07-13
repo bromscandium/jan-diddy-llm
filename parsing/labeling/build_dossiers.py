@@ -4,6 +4,8 @@ import asyncpg
 import httpx
 
 from shared.configs import parsing
+from shared.logger import logger
+from shared.prompts import DOSSIER_SYSTEM, DOSSIER_USER
 
 OLLAMA_URL = parsing.OLLAMA_URL
 DOSSIER_MODEL = parsing.DOSSIER_MODEL
@@ -20,13 +22,6 @@ _USERS = """
 """
 _MSGS = "SELECT text FROM llm.messages WHERE user_id = $1 AND text <> '' ORDER BY id DESC LIMIT $2"
 
-_SYSTEM = (
-    "Ти описуєш учасника неформального студентського чату для іншого учасника. "
-    "На основі його повідомлень дай 1-2 короткі рядки: манера спілкування, характерні приколи/теми, роль у чаті. "
-    "Живою мовою, без вступів і без лапок. Якщо даних мало — коротко як є."
-)
-
-
 async def _summarize(client: httpx.AsyncClient, name: str, msgs: list[str]) -> str | None:
     joined = "\n".join(msgs)
     try:
@@ -35,8 +30,8 @@ async def _summarize(client: httpx.AsyncClient, name: str, msgs: list[str]) -> s
             json={
                 "model": DOSSIER_MODEL,
                 "messages": [
-                    {"role": "system", "content": _SYSTEM},
-                    {"role": "user", "content": f"Учасник {name}. Його повідомлення:\n{joined}"},
+                    {"role": "system", "content": DOSSIER_SYSTEM},
+                    {"role": "user", "content": DOSSIER_USER.format(name=name, msgs=joined)},
                 ],
                 "stream": False,
                 "options": {"temperature": 0.3},
@@ -67,9 +62,9 @@ async def main() -> None:
                     u["user_id"], u["username"], notes,
                 )
             done += 1
-            print(f"{u['username']} ({u['n']} msgs): {notes[:80]}")
+            logger.info(f"{u['username']} ({u['n']} msgs): {notes[:80]}")
     await conn.close()
-    print(f"wrote dossiers for {done}/{len(users)} users")
+    logger.info(f"wrote dossiers for {done}/{len(users)} users")
 
 
 if __name__ == "__main__":

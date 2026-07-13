@@ -8,10 +8,10 @@ from tqdm import tqdm
 
 from shared.configs import dataset as settings
 from shared.configs import persona
+from shared.lexicon import detect_mood
 from shared.logger import logger
-from shared.mood import detect_mood
-from shared.persona import SYSTEM_PROMPT
-from shared.rendering import BURST_SEP, gap_marker, render_line, target_line, temporal_note
+from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
+from shared.rendering import gap_marker, render_line, target_line, temporal_note
 
 MIN_TARGET_LEN = 10
 MAX_TARGET_LEN = 280
@@ -29,9 +29,16 @@ def _keep_target(text: str) -> bool:
 
 def _load_clean(clean_dir: Path) -> list[dict]:
     records: dict[int, dict] = {}
-    files = sorted(clean_dir.glob("*.jsonl"))
-    if not files:
+    all_files = list(clean_dir.glob("*.jsonl"))
+    if not all_files:
         return []
+    latest: dict[str, tuple[int, Path]] = {}
+    for fp in all_files:
+        m = re.match(r"(.+)_v(\d+)\.jsonl$", fp.name)
+        base, ver = (m.group(1), int(m.group(2))) if m else (fp.name, 0)
+        if base not in latest or ver > latest[base][0]:
+            latest[base] = (ver, fp)
+    files = [fp for _v, fp in latest.values()]
     for fp in files:
         logger.info(f"loading {fp.name}")
         with open(fp, "rb") as f:
@@ -68,13 +75,15 @@ def _build_context(m: dict, msgs: list[dict], i: int, by_id: dict[int, dict]) ->
 
 
 def _render_context(context: list[dict], anchor_ts: int) -> str:
+    by_id = {c["id"]: c["from"] for c in context if c.get("id") is not None}
     lines: list[str] = []
     prev_ts: int | None = None
     for c in context:
         ts = c["ts"]
         if prev_ts and ts and ts - prev_ts >= persona.GAP_THRESHOLD_MIN * 60:
             lines.append(gap_marker(ts - prev_ts))
-        lines.append(render_line(c.get("from_id"), c["from"], ts, anchor_ts, c["text"]))
+        parent = by_id.get(c.get("reply_to"))
+        lines.append(render_line(c.get("from_id"), c["from"], ts, anchor_ts, c["text"], parent))
         if ts:
             prev_ts = ts
     return "\n".join(lines)
@@ -109,7 +118,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
     log_path = out_dir / "clean_log.txt"
 
     n_train = n_val = 0
-    n_dropped = n_dup = n_media = 0
+    n_dropped = n_dup = n_media = n_nonreply = 0
     seen: set[int] = set()
     ctx_sizes: list[int] = []
 
@@ -135,24 +144,20 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                 if m.get("from_id") == bot_id:
                     i += 1
                     continue
-                parts = [m["text"]]
-                j = i + 1
-                while j < n and len(parts) < settings.BURST_MAX:
-                    nxt = msgs[j]
-                    if nxt.get("is_media") or nxt.get("from_id") != m.get("from_id"):
-                        break
-                    if not nxt.get("ts") or not msgs[j - 1].get("ts"):
-                        break
-                    if nxt["ts"] - msgs[j - 1]["ts"] > settings.BURST_WINDOW_SEC:
-                        break
-                    candidate = parts + [nxt["text"]]
-                    if len(BURST_SEP.join(candidate)) > MAX_TARGET_LEN:
-                        break
-                    parts = candidate
-                    j += 1
-                burst_text = BURST_SEP.join(parts)
-                if not _keep_target(burst_text):
+                if not _keep_target(m["text"]):
                     n_dropped += 1
+                    i += 1
+                    continue
+                prev = msgs[i - 1] if i > 0 else None
+                is_reply = m.get("reply_to") is not None
+                quick = (
+                    prev is not None
+                    and prev.get("ts")
+                    and m.get("ts")
+                    and 0 <= m["ts"] - prev["ts"] <= settings.REPLY_MAX_GAP_SEC
+                )
+                if not (is_reply or quick):
+                    n_nonreply += 1
                     i += 1
                     continue
                 context = _build_context(m, msgs, i, by_id)
@@ -162,7 +167,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                 anchor = max((c["ts"] for c in context if c["ts"]), default=m["ts"])
                 ctx_text = _render_context(context, anchor)
                 mood = detect_mood(" ".join(c["text"] for c in context)) if persona.MOOD_TOKENS else None
-                target = target_line(m.get("from_id"), m["from"], burst_text, mood=mood)
+                target = target_line(m.get("from_id"), m["from"], m["text"], mood=mood)
                 key = hash((ctx_text, target))
                 if key in seen:
                     n_dup += 1
@@ -170,7 +175,7 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                     continue
                 seen.add(key)
                 note = temporal_note(anchor, persona.TEMPORAL_TZ) if persona.TEMPORAL_NOTE else ""
-                user_content = f"{note}\n\nРозмова в чаті:\n{ctx_text}" if note else f"Розмова в чаті:\n{ctx_text}"
+                user_content = f"{note}\n\n{CHAT_HEADER}\n{ctx_text}" if note else f"{CHAT_HEADER}\n{ctx_text}"
                 sample = {
                     "messages": [
                         {"role": "system", "content": SYSTEM_PROMPT},
@@ -188,11 +193,14 @@ def build(clean_dir: Path | None = None, out_dir: Path | None = None) -> None:
                         tf.write(line)
                     n_train += copies
                 ctx_sizes.append(len(context))
-                i = j
+                i += 1
 
     total = n_train + n_val
     logger.info(f"pairs: {total} (train {n_train}, val {n_val}) across {len(topics)} topics")
-    logger.info(f"filtered: {n_dropped} short/long/symbol, {n_dup} dup, {n_media} media (context-only)")
+    logger.info(
+        f"filtered: {n_dropped} short/long/symbol, {n_nonreply} non-reply "
+        f"(gap>{settings.REPLY_MAX_GAP_SEC}s, no reply_to), {n_dup} dup, {n_media} media"
+    )
     if ctx_sizes:
         logger.info(
             f"context size: avg {sum(ctx_sizes) / len(ctx_sizes):.1f}, "

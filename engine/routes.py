@@ -2,8 +2,8 @@ import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
-from engine import service
-from engine.schemas import GenerateRequest, GenerateResponse
+from engine import reaction, service
+from engine.schemas import GenerateRequest, GenerateResponse, ReactRequest, ReactResponse
 from shared.configs import serving as settings
 
 router = APIRouter()
@@ -24,3 +24,8 @@ async def health() -> dict:
 @router.post("/v1/generate-reply", response_model=GenerateResponse, dependencies=[Depends(verify_secret)])
 async def generate_reply(req: GenerateRequest) -> GenerateResponse:
     return GenerateResponse(reply=await service.generate_reply(req))
+
+
+@router.post("/v1/react", response_model=ReactResponse, dependencies=[Depends(verify_secret)])
+async def react(req: ReactRequest) -> ReactResponse:
+    return ReactResponse(emoji=await reaction.pick_reaction(req))

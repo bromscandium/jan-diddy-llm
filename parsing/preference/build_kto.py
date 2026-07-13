@@ -5,7 +5,8 @@ import os
 import asyncpg
 
 from shared.configs import parsing
-from shared.persona import SYSTEM_PROMPT
+from shared.logger import logger
+from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
 
 GOOD_MIN = parsing.KTO_GOOD_MIN
 BAD_MAX = parsing.KTO_BAD_MAX
@@ -19,7 +20,7 @@ _QUERY = """
 
 
 def _prompt(context: str) -> list[dict]:
-    return [{"role": "user", "content": f"{SYSTEM_PROMPT}\n\nРозмова в чаті:\n{context}"}]
+    return [{"role": "user", "content": f"{SYSTEM_PROMPT}\n\n{CHAT_HEADER}\n{context}"}]
 
 
 async def main() -> None:
@@ -42,7 +43,7 @@ async def main() -> None:
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-    print(f"wrote {good + bad} samples -> {OUT_FILE} (desirable={good}, undesirable={bad})")
+    logger.info(f"wrote {good + bad} samples -> {OUT_FILE} (desirable={good}, undesirable={bad})")
 
 
 if __name__ == "__main__":

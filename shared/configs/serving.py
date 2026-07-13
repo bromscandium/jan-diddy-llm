@@ -21,11 +21,15 @@ class ServingSettings(BaseConfig):
     EMBED_MODEL: str = "bge-m3"
 
     MAX_CONTEXT_MESSAGES: int = 100
-    CONTEXT_MESSAGES: int = 8
+    CONTEXT_MESSAGES: int = 14
     MAX_REPLY_TOKENS: int = 40
     TEMPERATURE: float = 0.6
     TEMP_MIN: float = 0.45
     TEMP_MAX: float = 0.9
+    TEMP_PLAYFUL_STEP: float = 0.06
+    TEMP_SERIOUS_STEP: float = 0.07
+    TEMP_SIGNAL_CAP: int = 4
+    TEMP_QUESTION_WEIGHT: int = 2
     TOP_P: float = 0.9
     TOP_K: int = 40
     REPEAT_PENALTY: float = 1.3
@@ -34,5 +38,8 @@ class ServingSettings(BaseConfig):
     NUM_CANDIDATES: int = 2
     RERANK_MIN_LEN: int = 8
     RERANK_MAX_LEN: int = 90
+
+    REACT_EMOJIS: list[str] = ["🔥", "👍", "👎", "❤️", "🥰", "😁", "🤔", "🤯", "😢", "💯", "🤣", "👀"]
+    REACT_TEMPERATURE: float = 0.4
 
     ENGINE_SECRET: str | None = None

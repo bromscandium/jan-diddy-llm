@@ -2,8 +2,16 @@ import re
 
 from engine.schemas import ChatMessage, ReplyTarget
 from shared.configs import persona as settings
-from shared.lexicon import first_match
-from shared.persona import SYSTEM_PROMPT
+from shared.lexicon import detect_mode
+from shared.prompts import (
+    ADDRESSED,
+    CHAT_HEADER,
+    DOSSIER_LINE,
+    EXAMPLES_HEADER,
+    REWRITE_INSTRUCTION,
+    SPONTANEOUS,
+    SYSTEM_PROMPT,
+)
 from shared.rendering import gap_marker, render_line, temporal_note
 
 _CONTROL = re.compile(r"<\s*/?\s*(start_of_turn|end_of_turn|bos|eos|pad|unk)\s*>", re.IGNORECASE)
@@ -14,54 +22,34 @@ def _sanitize(text: str) -> str:
 
 
 def build_rewrite_prompt(seed: str) -> str:
-    return (
-        f"{SYSTEM_PROMPT}\n\n"
-        f"Ось базовий текст: «{seed}»\n\n"
-        "Перепиши його своїм голосом — коротко, живіше, з характером, але суть і зміст збережи. "
-        "Дай лише переписаний текст, без лапок і пояснень."
-    )
+    return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=seed)
 
 
 def _transcript(messages: list[ChatMessage]) -> str:
     if settings.PERSONA_FORMAT != "tagged":
         return "\n".join(f"{m.username}: {_sanitize(m.text)}" for m in messages)
     anchor = max((m.ts for m in messages if m.ts), default=None)
+    by_id = {m.message_id: m.username for m in messages if m.message_id}
     lines: list[str] = []
     prev: int | None = None
     for m in messages:
         if prev and m.ts and m.ts - prev >= settings.GAP_THRESHOLD_MIN * 60:
             lines.append(gap_marker(m.ts - prev))
         fid = f"user{m.user_id}" if m.user_id else None
-        lines.append(render_line(fid, m.username, m.ts, anchor, _sanitize(m.text)))
+        parent = by_id.get(m.reply_to) if settings.REPLY_MARKERS else None
+        lines.append(render_line(fid, m.username, m.ts, anchor, _sanitize(m.text), parent))
         if m.ts:
             prev = m.ts
     return "\n".join(lines)
 
 
-def detect_mode(text: str) -> str:
-    return first_match(text, "mode", "default")
-
-
 def _addressed_instruction(mode: str, target: ReplyTarget) -> str:
-    who = target.username
-    quote = f"«{_sanitize(target.text)}»"
-    if mode == "absurd":
-        return f"{who} пише тобі щось сюрне/абсурдне: {quote}. Не сприймай буквально — підіграй у тому ж абсурдному дусі, коротко й смішно."
-    if mode == "opinion":
-        return f"{who} питає твою думку: {quote}. Кинь свою суб'єктивну думку в характері, коротко й без води."
-    if mode == "question":
-        return f"{who} питає тебе: {quote}. Відповідай конкретно і по суті питання, коротко."
-    if mode == "banter":
-        return f"{who} тебе підколює: {quote}. Відповідай зухвало й з гумором, відшийся в характері, коротко."
-    if mode == "greet":
-        return f"{who} вітається: {quote}. Привітайся у відповідь коротко і в своєму стилі."
-    return f"{who} звертається саме до тебе: {quote}. Дай коротку змістовну відповідь по суті."
+    tmpl = ADDRESSED.get(mode, ADDRESSED["default"])
+    return tmpl.format(who=target.username, quote=f"«{_sanitize(target.text)}»")
 
 
 def _spontaneous_instruction(mode: str) -> str:
-    if mode == "absurd":
-        return "Розмова пішла в абсурд/сюр — підіграй у тому ж дусі, коротко й смішно, не сприймай буквально."
-    return "Кинь свою коротку репліку по темі останнього повідомлення. Якщо там жарт чи абсурд — підіграй, а не сприймай буквально."
+    return SPONTANEOUS.get(mode, SPONTANEOUS["default"])
 
 
 def build_prompt(
@@ -74,20 +62,17 @@ def build_prompt(
     parts = [SYSTEM_PROMPT]
     if examples:
         shots = "\n\n".join(f"{ctx}\n-> {reply}" for ctx, reply in examples)
-        parts.append("Приклади вдалих реплік у цьому чаті:\n" + shots)
+        parts.append(f"{EXAMPLES_HEADER}\n{shots}")
     for who, notes in dossiers or []:
-        parts.append(f"Про {who}: {notes}")
+        parts.append(DOSSIER_LINE.format(who=who, notes=notes))
     if settings.TEMPORAL_NOTE and settings.PERSONA_FORMAT == "tagged":
         note = temporal_note(max((m.ts for m in messages if m.ts), default=None), settings.TEMPORAL_TZ)
         if note:
             parts.append(note)
-    parts.append("Розмова в чаті:\n" + _transcript(messages))
-    if settings.PERSONA_FORMAT != "tagged":
-        if mode == "addressed" and target:
-            parts.append(_addressed_instruction(detect_mode(target.text), target))
-        else:
-            last = messages[-1].text if messages else ""
-            parts.append(_spontaneous_instruction(detect_mode(last)))
-    elif mode == "addressed" and target:
-        parts.append(f"{target.username} звертається саме до тебе — відповідай на це по суті.")
+    parts.append(f"{CHAT_HEADER}\n{_transcript(messages)}")
+    if mode == "addressed" and target:
+        parts.append(_addressed_instruction(detect_mode(target.text), target))
+    else:
+        last = messages[-1].text if messages else ""
+        parts.append(_spontaneous_instruction(detect_mode(last)))
     return "\n\n".join(parts)

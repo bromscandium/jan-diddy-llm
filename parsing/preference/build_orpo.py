@@ -7,8 +7,9 @@ import asyncpg
 import httpx
 
 from shared.configs import parsing, persona
-from shared.mood import detect_mood
-from shared.persona import SYSTEM_PROMPT
+from shared.lexicon import detect_mood
+from shared.logger import logger
+from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
 from shared.rendering import target_line
 
 OLLAMA_URL = parsing.OLLAMA_URL
@@ -83,7 +84,7 @@ async def main() -> None:
             bads.append(item)
 
     if not goods or not bads:
-        print(f"not enough data: goods={len(goods)} bads={len(bads)}")
+        logger.info(f"not enough data: goods={len(goods)} bads={len(bads)}")
         return
 
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -110,14 +111,14 @@ async def main() -> None:
             rec = {
                 "prompt": [
                     {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": f"Розмова в чаті:\n{g['context']}"},
+                    {"role": "user", "content": f"{CHAT_HEADER}\n{g['context']}"},
                 ],
                 "chosen": [{"role": "assistant", "content": target_line(persona_id, persona_name, g["reply"], mood)}],
                 "rejected": [{"role": "assistant", "content": target_line(persona_id, persona_name, rejected["reply"], mood)}],
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             n += 1
-    print(f"wrote {n} preference pairs -> {OUT_FILE} (goods {len(goods)}, bads {len(bads)})")
+    logger.info(f"wrote {n} preference pairs -> {OUT_FILE} (goods {len(goods)}, bads {len(bads)})")
 
 
 if __name__ == "__main__":

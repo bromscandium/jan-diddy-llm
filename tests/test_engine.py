@@ -26,8 +26,8 @@ def test_generate_reply(monkeypatch):
         async def generate(self, prompt, temperature=None, seed=None, prime=None):
             return "норм"
 
-    monkeypatch.setattr("engine.service.get_backend", lambda: FakeBackend())
-    monkeypatch.setattr("engine.service.settings.NUM_CANDIDATES", 1)
+    monkeypatch.setattr("engine.services.reply.get_backend", lambda: FakeBackend())
+    monkeypatch.setattr("engine.services.reply.settings.NUM_CANDIDATES", 1)
     monkeypatch.setattr("engine.routes.settings.ENGINE_SECRET", "")
     resp = client.post("/v1/generate-reply", json={"messages": [{"username": "a", "text": "шо як"}]})
     assert resp.status_code == 200

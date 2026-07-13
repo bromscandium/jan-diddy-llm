@@ -7,16 +7,18 @@ FastAPI microservice: `POST /v1/generate-reply` takes recent chat messages and r
 engine/
 ├── main.py              FastAPI app + lifespan
 ├── routes.py            /health, /v1/generate-reply, /v1/react (+ verify_secret)
-├── service.py           generate_reply orchestration (prime/strip, dossiers, candidates)
-├── reaction.py          pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
+├── schemas.py           ChatMessage{username,text,ts,user_id,message_id,reply_to}, ReplyTarget, Generate/React Request/Response
+├── services/
+│   ├── reply.py         generate_reply orchestration (prime/strip, dossiers, candidates)
+│   └── reaction.py      pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
 ├── backends/            ollama (/api/generate raw prefill) + gemini + get_backend()
 ├── retrieval/           asyncpg reads: examples (RAG, pgvector) + dossiers + embed/db
-├── schemas.py           ChatMessage{username,text,ts,user_id,message_id,reply_to}, ReplyTarget, GenerateRequest/Response
-└── generation/
-    ├── prompt.py        build_prompt + _transcript + temporal note + reply markers
-    ├── tuning.py        pick_temperature (dynamic, whole-context)
-    ├── rerank.py        pick_best over k candidates (bge-m3 relevance + anti-fragment)
-    └── postprocess.py   trim/cap/gibberish guards on the raw generation
+├── generation/
+│   ├── prompt.py        build_prompt + _transcript + temporal note + reply markers
+│   ├── tuning.py        pick_temperature (dynamic, whole-context)
+│   └── rerank.py        pick_best over k candidates (bge-m3 relevance + anti-fragment)
+└── utils/
+    └── text.py          postprocess + trim_partial_word (trim/cap/gibberish text guards)
 ```
 Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine-local file.
 

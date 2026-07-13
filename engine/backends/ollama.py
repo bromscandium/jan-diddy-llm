@@ -1,7 +1,7 @@
 import httpx
 
 from engine.backends.base import Backend
-from engine.generation.postprocess import postprocess, trim_partial_word
+from engine.utils.text import postprocess, trim_partial_word
 from shared.configs import serving as settings
 
 

@@ -6,6 +6,25 @@ _HAS_ALNUM = re.compile(r"[^\W_]", re.UNICODE)
 _GIBBERISH = re.compile(r"\S{25,}")
 _MAX_LINES = 2
 _MAX_CHARS = 220
+_MAX_EMOJI_RUN = 2
+
+_EMOJI_BASE = (
+    "\U0001f300-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff"
+    "\U00002b00-\U00002bff\U00002190-\U000021ff\U0001f004\U0001f0cf"
+)
+_EMOJI_MOD = "️\U0001f3fb-\U0001f3ff⃣"
+_EMOJI_UNIT = rf"[{_EMOJI_BASE}][{_EMOJI_MOD}]*(?:‍[{_EMOJI_BASE}][{_EMOJI_MOD}]*)*"
+_EMOJI_ONE = re.compile(_EMOJI_UNIT)
+_EMOJI_RUN = re.compile(rf"(?:\s*{_EMOJI_UNIT}){{{_MAX_EMOJI_RUN + 1},}}")
+
+
+def _trim_emoji(text: str) -> str:
+    def repl(m: re.Match) -> str:
+        run = m.group()
+        lead = " " if run[:1].isspace() else ""
+        return lead + "".join(_EMOJI_ONE.findall(run)[:_MAX_EMOJI_RUN])
+
+    return _EMOJI_RUN.sub(repl, text)
 
 
 def trim_partial_word(text: str) -> str:
@@ -36,6 +55,7 @@ def postprocess(text: str) -> str:
     text = _MENTION.sub("", text)
     text = re.sub(r"(..)\1{3,}", r"\1\1", text)
     text = re.sub(r"(.)\1{4,}", r"\1\1\1", text)
+    text = _trim_emoji(text)
     text = re.sub(r"\s+([,.!?;:])", r"\1", text)
     lines = [re.sub(r"^[\s,;:—-]+", "", ln).strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln][:_MAX_LINES]

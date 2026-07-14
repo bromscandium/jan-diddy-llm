@@ -3,6 +3,7 @@ import httpx
 from engine.backends.base import Backend
 from engine.utils.text import postprocess, trim_partial_word
 from shared.configs import serving as settings
+from shared.logger import logger
 
 
 class OllamaBackend(Backend):
@@ -27,6 +28,8 @@ class OllamaBackend(Backend):
         async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT) as client:
             if prime:
                 raw_prompt = f"<start_of_turn>user\n{prompt}<end_of_turn>\n<start_of_turn>model\n{prime}"
+                if seed in (None, 0):
+                    logger.debug(f"→ {settings.OLLAMA_MODEL} t={options['temperature']} prompt:\n{raw_prompt}")
                 resp = await client.post(
                     f"{settings.OLLAMA_URL}/api/generate",
                     json={
@@ -56,4 +59,5 @@ class OllamaBackend(Backend):
                 )
                 resp.raise_for_status()
                 content = resp.json().get("message", {}).get("content", "")
+            logger.debug(f"← raw{f' seed={seed}' if seed is not None else ''}: {content!r}")
             return postprocess(content) if clean else content.strip()

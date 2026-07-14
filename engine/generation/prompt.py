@@ -25,19 +25,25 @@ def build_rewrite_prompt(seed: str) -> str:
     return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=_sanitize(seed))
 
 
+def _speaker(m: ChatMessage) -> tuple[str | None, str]:
+    if settings.PERSONA_ACCOUNT_ID and m.user_id == settings.PERSONA_ACCOUNT_ID:
+        return settings.PERSONA_SPEAKER_ID, settings.PERSONA_DISPLAY
+    return (f"user{m.user_id}" if m.user_id else None), m.username
+
+
 def _transcript(messages: list[ChatMessage]) -> str:
     if settings.PERSONA_FORMAT != "tagged":
         return "\n".join(f"{m.username}: {_sanitize(m.text)}" for m in messages)
     anchor = max((m.ts for m in messages if m.ts), default=None)
-    by_id = {m.message_id: m.username for m in messages if m.message_id}
+    by_id = {m.message_id: _speaker(m)[1] for m in messages if m.message_id}
     lines: list[str] = []
     prev: int | None = None
     for m in messages:
         if prev and m.ts and m.ts - prev >= settings.GAP_THRESHOLD_MIN * 60:
             lines.append(gap_marker(m.ts - prev))
-        fid = f"user{m.user_id}" if m.user_id else None
+        fid, name = _speaker(m)
         parent = by_id.get(m.reply_to) if settings.REPLY_MARKERS else None
-        lines.append(render_line(fid, m.username, m.ts, anchor, _sanitize(m.text), parent))
+        lines.append(render_line(fid, name, m.ts, anchor, _sanitize(m.text), parent))
         if m.ts:
             prev = m.ts
     return "\n".join(lines)

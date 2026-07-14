@@ -21,7 +21,10 @@ MAX_PER_USER = parsing.ORPO_MAX_PER_USER
 JUDGE_FILE = parsing.JUDGE_FILE
 OUT_FILE = parsing.ORPO_FILE
 
-_QUERY = "SELECT id, context, reply, score, user_id FROM llm.successful_dialogs WHERE context <> '' AND reply <> ''"
+_QUERY = (
+    "SELECT id, context, reply, score, user_id, verdict "
+    "FROM llm.successful_dialogs WHERE context <> '' AND reply <> ''"
+)
 
 
 def _load_judge() -> dict[int, int]:
@@ -36,7 +39,11 @@ def _load_judge() -> dict[int, int]:
     return scores
 
 
-def _combined(human: int, judge: int | None) -> int:
+def _combined(human: int, judge: int | None, verdict: str | None) -> int:
+    if verdict == "good":
+        return GOOD_MIN
+    if verdict == "bad":
+        return BAD_MAX
     if human != 0:
         return human
     if judge is not None and judge <= -3:
@@ -78,7 +85,7 @@ async def main() -> None:
         if not is_usable(reply):
             skipped += 1
             continue
-        score = _combined(r["score"], judge.get(r["id"]))
+        score = _combined(r["score"], judge.get(r["id"]), r["verdict"])
         item = {"context": r["context"], "reply": reply, "user_id": r["user_id"]}
         if score >= GOOD_MIN:
             uid = r["user_id"] or 0

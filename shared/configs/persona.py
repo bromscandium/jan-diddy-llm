@@ -5,6 +5,7 @@ class PersonaSettings(BaseConfig):
     PERSONA_FORMAT: str = "flat"
     PERSONA_SPEAKER_ID: str = "user0"
     PERSONA_DISPLAY: str = "persona"
+    PERSONA_ACCOUNT_ID: int = 0
     MOOD_TOKENS: bool = True
     GAP_THRESHOLD_MIN: int = 30
     TEMPORAL_NOTE: bool = True

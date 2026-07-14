@@ -76,7 +76,7 @@ def test_day_of_week():
 
 def test_temporal_note():
     noon = int(datetime(2026, 1, 15, 13, 0, tzinfo=ZoneInfo("Europe/Bratislava")).timestamp())
-    assert temporal_note(noon) == "Зараз день, четвер."
+    assert temporal_note(noon) == "Зараз день, четвер, січень."
     assert temporal_note(0) == ""
     assert temporal_note(None) == ""
 

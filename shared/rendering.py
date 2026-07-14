@@ -6,6 +6,11 @@ _PREFIX = re.compile(r"^\[user[^\]]*\]\s*[^:\n]{0,40}:\s*")
 
 _DOW =["понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота", "неділя"]
 
+_MONTHS = [
+    "січень", "лютий", "березень", "квітень", "травень", "червень",
+    "липень", "серпень", "вересень", "жовтень", "листопад", "грудень",
+]
+
 
 def speaker_label(from_id: str | None, display: str) -> str:
     return f"[{from_id or 'user0'}] {display}"
@@ -65,7 +70,11 @@ def day_of_week(ts: int, tz: str = "Europe/Bratislava") -> str:
     return _DOW[datetime.fromtimestamp(ts, ZoneInfo(tz)).weekday()]
 
 
+def month_name(ts: int, tz: str = "Europe/Bratislava") -> str:
+    return _MONTHS[datetime.fromtimestamp(ts, ZoneInfo(tz)).month - 1]
+
+
 def temporal_note(ts: int | None, tz: str = "Europe/Bratislava") -> str:
     if not ts:
         return ""
-    return f"Зараз {time_of_day(ts, tz)}, {day_of_week(ts, tz)}."
+    return f"Зараз {time_of_day(ts, tz)}, {day_of_week(ts, tz)}, {month_name(ts, tz)}."

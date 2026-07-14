@@ -15,7 +15,7 @@ class EnvSettings(BaseConfig):
 
 
 class TrainSettings(BaseConfig):
-    TRAIN_VERSION: str = "v4"
+    TRAIN_VERSION: str = "v5"
     TRAIN_OUTPUT_ROOT: str = "training"
     TRAIN_MAX_SEQ: int = 1536
     TRAIN_LORA_R: int = 16

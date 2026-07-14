@@ -4,7 +4,7 @@ Guidance for working in this repository.
 
 ## What this is
 
-`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.1.4`.
+`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.2.0`.
 
 Companion repo: `../jan-diddy` (the bot). It calls this engine at `PERSONA_ENGINE_URL` with header `X-Engine-Secret` (== `ENGINE_SECRET`) and sends per-message `ts`/`user_id`. This repo never touches Telegram; the bot never loads the model.
 
@@ -27,7 +27,7 @@ Companion repo: `../jan-diddy` (the bot). It calls this engine at `PERSONA_ENGIN
 
 ## Persona format (gated)
 
-`PERSONA_FORMAT` (`flat` | `tagged`) selects serving format. `tagged` is the v4 format: context lines `[from_id] name · <rel_time>: text` where `<rel_time>` is a **word bucket** (`щойно/недавно/давно/дуже давно`, no digits), gap markers `— велика пауза —`, media placeholders, a `Зараз <час доби>, <день тижня>.` temporal note, `↩<parent>` reply markers, and `[стікер <emoji>]` media placeholders; targets `[from_id mood:x] display: text` (one message per target — bursts removed in v5); engine primes the persona line via raw `/api/generate` prefill and strips it back off, resolves @-mentions → per-user dossiers. Format changes must edit **both repos** (`shared/rendering.py` ↔ bot `app/persona/services/rendering.py`) — see the parity table in `DATASET.md`. (v5 code is landed; the model flip is gated on the retrain — `ROADMAP.md`.)
+`PERSONA_FORMAT` (`flat` | `tagged`) selects serving format. `tagged` is the v4 format: context lines `[from_id] name · <rel_time>: text` where `<rel_time>` is a **word bucket** (`щойно/недавно/давно/дуже давно`, no digits), gap markers `— велика пауза —`, media placeholders, a `Зараз <час доби>, <день тижня>, <місяць>.` temporal note, `↩<parent>` reply markers, and `[стікер <emoji>]` media placeholders; targets `[from_id mood:x] display: text` (one message per target — bursts removed in v5); engine primes the persona line via raw `/api/generate` prefill and strips it back off, resolves @-mentions → per-user dossiers. Format changes must edit **both repos** (`shared/rendering.py` ↔ bot `app/persona/services/rendering.py`) — see the parity table in `DATASET.md`. (v5 code is landed; the model flip is gated on the retrain — `ROADMAP.md`.)
 
 ## Commands
 

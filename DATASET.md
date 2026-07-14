@@ -19,7 +19,7 @@ Live chat (bot)
 
 ## Canonical formats (single source: `shared/rendering.py`, `shared/lexicon.py`, `shared/prompts.py`)
 - **Context line**: `[<from_id>] <display> · <rel_time>: <text>` — rel_time is a **word bucket, no digits** (`щойно` <1min / `недавно` <1h / `давно` <1d / `дуже давно`). Gap line `— велика пауза —` when consecutive Δ ≥ `GAP_THRESHOLD_MIN`. **(v4: was numeric `N хв тому` — digits flooded context and drove a numeric/topic-fixation bias; word buckets keep the staleness signal with no digits.)**
-- **Temporal note**: one line `Зараз <час доби>, <день тижня>.` prepended to the user turn — `time_of_day`/`day_of_week` from the target's real `ts` in `Europe/Bratislava` (DST-aware, word-valued). Dense per-example signal (varies), unlike the constant system prompt.
+- **Temporal note**: one line `Зараз <час доби>, <день тижня>, <місяць>.` prepended to the user turn — `time_of_day`/`day_of_week` from the target's real `ts` in `Europe/Bratislava` (DST-aware, word-valued). Dense per-example signal (varies), unlike the constant system prompt.
 - **Target**: `[<from_id> mood:<m>] <display>: <text>` — mood via `detect_mood` (`shared/lexicon.py`; ∈ toxic/nerd/funny/based/sad/empathy/boring/angry/lovely/neutral). **One message = one target** (bursts removed in v5 — like v3; the model generates a single reply within the token budget).
 - **Media**: non-text kept as `[фото]/[стікер <emoji>]/[гіф]/[голосове]/[відео]/[аудіо]` (context only, never a target). Stickers surface their `sticker_emoji` so the model can react to the sticker's meaning.
 - **Speaker identity**: stable `from_id` (`user{N}`, == bot runtime `user_id`), NOT the renameable display name.

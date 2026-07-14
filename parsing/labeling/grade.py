@@ -13,9 +13,11 @@ import asyncpg
 
 from shared.configs import serving as settings
 from shared.lexicon import _data
+from shared.prompts import CHAT_HEADER
 
 TRAIN = Path("datasets/finetune/train.jsonl")
 OUT = Path("datasets/labeled/grades.jsonl")
+LOCAL_DB = "postgresql://postgres:postgres@localhost:5433/bot_db"
 
 _DIM = "\x1b[2m"
 _CYAN = "\x1b[36m"
@@ -33,12 +35,17 @@ _LIVE = """
 _UPDATE = "UPDATE llm.successful_dialogs SET verdict = $2, mood = $3, mode = $4 WHERE id = $1"
 
 
-async def _save_live(dialog_id: int, verdict: str, mood: str, mode: str) -> None:
-    conn = await asyncpg.connect(settings.DATABASE_URL)
+async def _save_live(dialog_id: int, verdict: str, mood: str, mode: str, db_url: str) -> None:
+    conn = await asyncpg.connect(db_url)
     try:
         await conn.execute(_UPDATE, dialog_id, verdict, mood, mode)
     finally:
         await conn.close()
+
+
+def _train_key(ctx: str, reply: str) -> str:
+    body = ctx.split(CHAT_HEADER, 1)[-1]
+    return "train:" + hashlib.sha1(f"{body}\x00{reply}".encode()).hexdigest()[:16]
 
 
 def _moods() -> list[str]:
@@ -63,17 +70,17 @@ def _load_train(limit: int) -> list[dict]:
             if (ctx, reply) in seen:
                 continue
             seen.add((ctx, reply))
-            key = "train:" + hashlib.sha1(f"{ctx}\x00{reply}".encode()).hexdigest()[:16]
+            key = _train_key(ctx, reply)
             out.append({"source": "train", "key": key, "context": ctx, "reply": reply})
     random.seed(0)
     random.shuffle(out)
     return out[:limit]
 
 
-async def _load_live(limit: int) -> list[dict]:
-    if not settings.DATABASE_URL:
+async def _load_live(limit: int, db_url: str | None) -> list[dict]:
+    if not db_url:
         return []
-    conn = await asyncpg.connect(settings.DATABASE_URL)
+    conn = await asyncpg.connect(db_url)
     try:
         rows = await conn.fetch(_LIVE, limit)
     finally:
@@ -187,7 +194,7 @@ def _grade_one(moods: list[str], modes: list[str]) -> dict | str | None:
         return {"verdict": verdict, "mood": mood, "mode": mode}
 
 
-def _run(items: list[dict]) -> None:
+def _run(items: list[dict], db_url: str | None) -> None:
     moods, modes = _moods(), _modes()
     done = _done_keys()
     todo = [it for it in items if it["key"] not in done]
@@ -204,27 +211,34 @@ def _run(items: list[dict]) -> None:
         record = {"key": it["key"], "source": it["source"], "context": it["context"], "reply": it["reply"], **res}
         with OUT.open("a") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
-        if it["source"] == "live" and settings.DATABASE_URL:
-            asyncio.run(_save_live(int(it["key"].split(":", 1)[1]), res["verdict"], res["mood"], res["mode"]))
+        dst = "file"
+        if it["source"] == "live" and db_url:
+            asyncio.run(_save_live(int(it["key"].split(":", 1)[1]), res["verdict"], res["mood"], res["mode"], db_url))
+            dst = "file+db"
+        tags = f"{res['verdict']}·{res['mood']}·{res['mode']}"
+        sys.stdout.write(f"{_CYAN}✓ {tags}{_RST} {_DIM}→ {dst}{_RST}\n")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", choices=["live", "train", "both"], default="both")
     ap.add_argument("--limit", type=int, default=200)
+    ap.add_argument("--local", action="store_true", help="use the local DB mirror (localhost:5433) for live")
     args = ap.parse_args()
+
+    db_url = LOCAL_DB if args.local else settings.DATABASE_URL
 
     items: list[dict] = []
     if args.source in ("train", "both"):
         items += _load_train(args.limit)
     if args.source in ("live", "both"):
-        items += asyncio.run(_load_live(args.limit))
+        items += asyncio.run(_load_live(args.limit, db_url))
     if not items:
         sys.stdout.write("nothing to grade (check --source / DATABASE_URL)\n")
         return
     random.seed(0)
     random.shuffle(items)
-    _run(items)
+    _run(items, db_url)
 
 
 if __name__ == "__main__":

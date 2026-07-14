@@ -110,7 +110,7 @@ def _row(i: int, opt: str, hi: int) -> str:
 
 def _select_tty(title: str, options: list[str]) -> str | None:
     hi = 0
-    sys.stdout.write(f"{_BOLD}{title}{_RST}  {_DIM}(↑↓/1-9 · enter · s skip · q quit){_RST}\n")
+    sys.stdout.write(f"{_BOLD}{title}{_RST}  {_DIM}(↑↓/1-9 · enter · c cancel · s skip · q quit){_RST}\n")
     for i, o in enumerate(options):
         sys.stdout.write(_row(i, o, hi) + "\n")
     sys.stdout.flush()
@@ -118,6 +118,9 @@ def _select_tty(title: str, options: list[str]) -> str | None:
         k = _read_key()
         if k in ("q", "\x03"):
             result: str | None = "__quit__"
+            break
+        if k == "c":
+            result = "__cancel__"
             break
         if k == "s":
             result = None
@@ -139,7 +142,8 @@ def _select_tty(title: str, options: list[str]) -> str | None:
             sys.stdout.write("\x1b[2K" + _row(i, o, hi) + "\n")
         sys.stdout.flush()
     sys.stdout.write(f"\x1b[{len(options) + 1}A\x1b[J")
-    shown = {None: f"{_DIM}(skip){_RST}", "__quit__": f"{_DIM}(quit){_RST}"}.get(result, f"{_CYAN}{result}{_RST}")
+    labels = {None: f"{_DIM}(skip){_RST}", "__quit__": f"{_DIM}(quit){_RST}", "__cancel__": f"{_DIM}(cancel){_RST}"}
+    shown = labels.get(result, f"{_CYAN}{result}{_RST}")
     sys.stdout.write(f"{title}: {shown}\n")
     sys.stdout.flush()
     return result
@@ -148,9 +152,11 @@ def _select_tty(title: str, options: list[str]) -> str | None:
 def _select_plain(title: str, options: list[str]) -> str | None:
     menu = "  ".join(f"[{i + 1}] {o}" for i, o in enumerate(options))
     while True:
-        raw = input(f"{title}\n  {menu}\n  [s]kip [q]uit\n> ").strip().lower()
+        raw = input(f"{title}\n  {menu}\n  [c]ancel [s]kip [q]uit\n> ").strip().lower()
         if raw == "q":
             return "__quit__"
+        if raw == "c":
+            return "__cancel__"
         if raw == "s":
             return None
         if raw.isdigit() and 1 <= int(raw) <= len(options):
@@ -159,6 +165,26 @@ def _select_plain(title: str, options: list[str]) -> str | None:
 
 def _select(title: str, options: list[str]) -> str | None:
     return _select_tty(title, options) if sys.stdin.isatty() else _select_plain(title, options)
+
+
+def _grade_one(moods: list[str], modes: list[str]) -> dict | str | None:
+    while True:
+        verdict = _select("good / bad?", ["good", "bad"])
+        if verdict == "__cancel__":
+            continue
+        if verdict in ("__quit__", None):
+            return verdict
+        mood = _select("mood?", moods)
+        if mood == "__cancel__":
+            continue
+        if mood in ("__quit__", None):
+            return mood
+        mode = _select("type (mode)?", modes)
+        if mode == "__cancel__":
+            continue
+        if mode in ("__quit__", None):
+            return mode
+        return {"verdict": verdict, "mood": mood, "mode": mode}
 
 
 def _run(items: list[dict]) -> None:
@@ -170,34 +196,16 @@ def _run(items: list[dict]) -> None:
     for n, it in enumerate(todo, 1):
         sys.stdout.write(f"\n{_DIM}{'─' * 60}\n[{n}/{len(todo)}] {it['source']} · {it['key']}{_RST}\n")
         sys.stdout.write(f"{_DIM}context:{_RST}\n{it['context']}\n{_BOLD}reply:{_RST} {it['reply']}\n")
-        verdict = _select("good / bad?", ["good", "bad"])
-        if verdict == "__quit__":
+        res = _grade_one(moods, modes)
+        if res == "__quit__":
             break
-        if verdict is None:
+        if res is None:
             continue
-        mood = _select("mood?", moods)
-        if mood == "__quit__":
-            break
-        if mood is None:
-            continue
-        mode = _select("type (mode)?", modes)
-        if mode == "__quit__":
-            break
-        if mode is None:
-            continue
-        record = {
-            "key": it["key"],
-            "source": it["source"],
-            "context": it["context"],
-            "reply": it["reply"],
-            "verdict": verdict,
-            "mood": mood,
-            "mode": mode,
-        }
+        record = {"key": it["key"], "source": it["source"], "context": it["context"], "reply": it["reply"], **res}
         with OUT.open("a") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
         if it["source"] == "live" and settings.DATABASE_URL:
-            asyncio.run(_save_live(int(it["key"].split(":", 1)[1]), verdict, mood, mode))
+            asyncio.run(_save_live(int(it["key"].split(":", 1)[1]), res["verdict"], res["mood"], res["mode"]))
 
 
 def main() -> None:

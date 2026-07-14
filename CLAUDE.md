@@ -4,7 +4,7 @@ Guidance for working in this repository.
 
 ## What this is
 
-`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.1.3`.
+`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.1.4`.
 
 Companion repo: `../jan-diddy` (the bot). It calls this engine at `PERSONA_ENGINE_URL` with header `X-Engine-Secret` (== `ENGINE_SECRET`) and sends per-message `ts`/`user_id`. This repo never touches Telegram; the bot never loads the model.
 

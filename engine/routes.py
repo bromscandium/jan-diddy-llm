@@ -1,5 +1,3 @@
-import base64
-import binascii
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -43,8 +41,4 @@ async def react(req: ReactRequest) -> ReactResponse:
 
 @router.post("/v1/caption", response_model=CaptionResponse, dependencies=[Depends(verify_secret)])
 async def caption(req: CaptionRequest) -> CaptionResponse:
-    try:
-        raw = base64.b64decode(req.image_b64, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid base64 image") from None
-    return CaptionResponse(caption=await caption_image(raw))
+    return CaptionResponse(caption=await caption_image(req.image_b64))

@@ -7,7 +7,7 @@ FastAPI microservice: `POST /v1/generate-reply` takes recent chat messages and r
 engine/
 ├── main.py              FastAPI app + lifespan
 ├── routes.py            /health, /v1/generate-reply, /v1/react (+ verify_secret)
-├── schemas.py           ChatMessage{username,text,ts,user_id,message_id,reply_to}, ReplyTarget, Generate/React Request/Response
+├── schemas/             base (ChatMessage, ReplyTarget + input caps) + generate/react/caption request/response
 ├── services/
 │   ├── reply.py         generate_reply orchestration (prime/strip, dossiers, candidates)
 │   ├── reaction.py      pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)

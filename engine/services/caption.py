@@ -1,4 +1,5 @@
 import base64
+import binascii
 
 import httpx
 
@@ -8,8 +9,12 @@ from shared.logger import logger
 from shared.prompts import CAPTION_PROMPT
 
 
-async def caption_image(raw: bytes) -> str | None:
+async def caption_image(image_b64: str) -> str | None:
     if not settings.CAPTION_ENABLED:
+        return None
+    try:
+        raw = base64.b64decode(image_b64, validate=True)
+    except (binascii.Error, ValueError):
         return None
     clean = sanitize(raw)
     if clean is None:

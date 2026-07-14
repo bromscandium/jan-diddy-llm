@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import random
@@ -54,7 +55,7 @@ def _load_train(limit: int) -> list[dict]:
     out = []
     seen: set[tuple[str, str]] = set()
     with TRAIN.open() as f:
-        for i, line in enumerate(f):
+        for line in f:
             msgs = json.loads(line).get("messages", [])
             if len(msgs) < 3:
                 continue
@@ -62,7 +63,8 @@ def _load_train(limit: int) -> list[dict]:
             if (ctx, reply) in seen:
                 continue
             seen.add((ctx, reply))
-            out.append({"source": "train", "key": f"train:{i}", "context": ctx, "reply": reply})
+            key = "train:" + hashlib.sha1(f"{ctx}\x00{reply}".encode()).hexdigest()[:16]
+            out.append({"source": "train", "key": key, "context": ctx, "reply": reply})
     random.seed(0)
     random.shuffle(out)
     return out[:limit]

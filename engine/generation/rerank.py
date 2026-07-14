@@ -3,6 +3,7 @@ import re
 
 from engine.retrieval.embed import embed
 from shared.configs import serving as settings
+from shared.logger import logger
 
 _HASHTAG = re.compile(r"#\S+")
 _URL = re.compile(r"https?://\S+")
@@ -44,13 +45,22 @@ async def pick_best(candidates: list[str], query: str) -> str:
         return usable[0]
 
     qv = await embed(query, timeout=30.0) if query else None
-    scored: list[tuple[float, str]] = []
+    scored: list[tuple[float, float, float, float, str]] = []
     for c in usable:
-        score = _length_bonus(c) + _cleanliness(c)
+        lb = _length_bonus(c)
+        cl = _cleanliness(c)
+        sim = 0.0
         if qv:
             cv = await embed(c, timeout=30.0)
             if cv:
-                score += _cosine(qv, cv)
-        scored.append((score, c))
+                sim = _cosine(qv, cv)
+        scored.append((lb + cl + sim, lb, cl, sim, c))
     scored.sort(key=lambda x: x[0], reverse=True)
-    return scored[0][1]
+    logger.debug(
+        "rerank:\n"
+        + "\n".join(
+            f"  {'→' if i == 0 else ' '} {tot:+.3f} (len{lb:+.2f} clean{cl:+.2f} sim{sim:+.2f}) {c!r}"
+            for i, (tot, lb, cl, sim, c) in enumerate(scored)
+        )
+    )
+    return scored[0][4]

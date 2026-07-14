@@ -1,83 +1,43 @@
 import argparse
-import re
-import subprocess
+import time
 from pathlib import Path
 
-from shared.configs import training as cfg
-from shared.logger import logger
+from training.monitor import snapshot_text
 
 LOG_DIR = Path("training")
-_METRIC = re.compile(r"\{'loss':[^}]*\}")
-_TQDM = re.compile(r"(\d+)%\|[^|]*\|\s*(\d+)/(\d+)\s*\[([^<]+)<([^,\]]+)")
+
+_RED = "\x1b[31m"
+_RST = "\x1b[0m"
 
 
-def _logs() -> list[Path]:
-    return sorted(LOG_DIR.glob("train_*.log"), key=lambda p: p.stat().st_mtime)
-
-
-def _pick(version: str) -> tuple[Path | None, list[Path]]:
-    logs = _logs()
-    if not logs:
-        return None, logs
+def _pick(version: str) -> Path | None:
+    logs = sorted(LOG_DIR.glob("train_*.log"), key=lambda p: p.stat().st_mtime)
     if version:
-        for p in logs:
-            if f"_{version}." in p.name:
-                return p, logs
-        return None, logs
-    return logs[-1], logs
-
-
-def _running() -> bool:
-    r = subprocess.run(["pgrep", "-f", "training.run"], capture_output=True)
-    return r.returncode == 0
-
-
-def _checkpoints(version: str) -> tuple[int, int]:
-    out = Path(f"{cfg.TRAIN_OUTPUT_ROOT}/outputs_{version}") if version else Path(cfg.sft_output)
-    cps = list(out.glob("checkpoint-*")) if out.exists() else []
-    steps = [int(p.name.split("-")[1]) for p in cps if p.name.split("-")[1].isdigit()]
-    return len(cps), (max(steps) if steps else 0)
+        return next((p for p in logs if f"_{version}." in p.name), None)
+    return logs[-1] if logs else None
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", "-v", default="", help="e.g. v4 (needed if multiple train_*.log)")
-    ap.add_argument("--lines", "-n", type=int, default=15)
-    ap.add_argument("--follow", "-f", action="store_true")
+    ap.add_argument("--version", "-v", default="", help="e.g. v5 (needed if multiple train_*.log)")
+    ap.add_argument("--watch", "-w", type=int, metavar="SEC", help="refresh every SEC seconds in place")
     args = ap.parse_args()
 
-    log, logs = _pick(args.version)
+    log = _pick(args.version)
     if log is None:
-        names = [p.name for p in logs]
-        logger.error(f"no matching training log in {LOG_DIR}/ (found: {names or 'none'})")
-        return
-    if len(logs) > 1 and not args.version:
-        logger.info(f"multiple logs {[p.name for p in logs]} — select with --version vN; showing latest: {log.name}")
-
-    if args.follow:
-        subprocess.run(["tail", "-n", str(args.lines), "-F", str(log)])
+        print(f"{_RED}no matching training log in {LOG_DIR}/{_RST}")
         return
 
-    text = log.read_text(errors="ignore")
-    version = re.search(r"_(v\d+)\.", log.name)
-    version = version.group(1) if version else ""
+    if args.watch:
+        try:
+            while True:
+                print("\x1b[2J\x1b[H" + snapshot_text(log), flush=True)
+                time.sleep(args.watch)
+        except KeyboardInterrupt:
+            print()
+        return
 
-    logger.info(f"log: {log.name}  ·  process running: {'YES' if _running() else 'no'}")
-    tqdm_last = None
-    for m in _TQDM.finditer(text):
-        tqdm_last = m
-    if tqdm_last:
-        pct, step, total, elapsed, eta = tqdm_last.groups()
-        logger.info(f"progress: step {step}/{total} ({pct}%)  ·  elapsed {elapsed.strip()}  ·  eta {eta.strip()}")
-    metrics = _METRIC.findall(text)
-    if metrics:
-        logger.info(f"latest metrics: {metrics[-1]}")
-    n_cp, last_cp = _checkpoints(version)
-    logger.info(f"checkpoints ({version or 'current'}): {n_cp} saved, latest step {last_cp}")
-
-    logger.info(f"--- last {args.lines} log lines ---")
-    for ln in text.splitlines()[-args.lines:]:
-        logger.info(ln)
+    print(snapshot_text(log))
 
 
 if __name__ == "__main__":

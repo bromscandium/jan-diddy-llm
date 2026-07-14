@@ -6,6 +6,7 @@ import os
 import asyncpg
 import httpx
 
+from parsing.preference.filters import clean_reply, is_usable
 from shared.configs import parsing, persona
 from shared.lexicon import detect_mood
 from shared.logger import logger
@@ -71,9 +72,14 @@ async def main() -> None:
     judge = _load_judge()
     goods, bads = [], []
     per_user: dict[int, int] = {}
+    skipped = 0
     for r in rows:
+        reply = clean_reply(r["reply"])
+        if not is_usable(reply):
+            skipped += 1
+            continue
         score = _combined(r["score"], judge.get(r["id"]))
-        item = {"context": r["context"], "reply": r["reply"], "user_id": r["user_id"]}
+        item = {"context": r["context"], "reply": reply, "user_id": r["user_id"]}
         if score >= GOOD_MIN:
             uid = r["user_id"] or 0
             if per_user.get(uid, 0) >= MAX_PER_USER:
@@ -120,7 +126,7 @@ async def main() -> None:
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             n += 1
-    logger.info(f"wrote {n} preference pairs -> {OUT_FILE} (goods {len(goods)}, bads {len(bads)})")
+    logger.info(f"wrote {n} pairs -> {OUT_FILE} (goods {len(goods)}, bads {len(bads)}, skipped_junk {skipped})")
 
 
 if __name__ == "__main__":

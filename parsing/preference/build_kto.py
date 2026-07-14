@@ -4,6 +4,7 @@ import os
 
 import asyncpg
 
+from parsing.preference.filters import clean_reply, is_usable
 from shared.configs import parsing
 from shared.logger import logger
 from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
@@ -30,20 +31,24 @@ async def main() -> None:
     await conn.close()
 
     os.makedirs(os.path.dirname(OUT_FILE), exist_ok=True)
-    good = bad = 0
+    good = bad = skipped = 0
     with open(OUT_FILE, "w", encoding="utf-8") as f:
         for r in rows:
+            reply = clean_reply(r["reply"])
+            if not is_usable(reply):
+                skipped += 1
+                continue
             label = r["score"] >= GOOD_MIN
             good += label
             bad += not label
             rec = {
                 "prompt": _prompt(r["context"]),
-                "completion": [{"role": "assistant", "content": r["reply"]}],
+                "completion": [{"role": "assistant", "content": reply}],
                 "label": bool(label),
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-    logger.info(f"wrote {good + bad} samples -> {OUT_FILE} (desirable={good}, undesirable={bad})")
+    logger.info(f"wrote {good + bad} -> {OUT_FILE} (desirable={good}, undesirable={bad}, skipped_junk={skipped})")
 
 
 if __name__ == "__main__":

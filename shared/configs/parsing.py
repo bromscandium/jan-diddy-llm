@@ -17,6 +17,8 @@ class ParsingSettings(BaseConfig):
     DOSSIER_MAX_USERS: int = 50
     DOSSIER_MAX_LEN: int = 220
 
+    PREF_MIN_REPLY_LEN: int = 3
+
     ORPO_GOOD_MIN: int = 4
     ORPO_BAD_MAX: int = -1
     ORPO_MAX_PER_USER: int = 40

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "jan-diddy-llm"
-version = "5.0.1"
+version = "5.1.0"
 description = "LLM Persona Engine + dataset tooling for the jan-diddy Telegram persona bot"
 authors = ["bromscandium"]
 readme = "README.md"
@@ -29,6 +29,7 @@ fastapi = "^0.121.0"
 uvicorn = {version = "^0.38.0", extras = ["standard"]}
 httpx = "^0.28.0"
 asyncpg = "^0.31.0"
+pillow = "^12.3.0"
 
 [tool.ruff]
 line-length = 120

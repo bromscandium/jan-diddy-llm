@@ -51,3 +51,5 @@ REACT_SYSTEM = (
     "Тільки один символ зі списку, або `-` якщо жодне не пасує чи реагувати не варто. Без слів і пояснень."
 )
 REACT_USER = "{context}\n\nСписок: {options}\nРеакція на останнє повідомлення (один символ або -):"
+
+CAPTION_PROMPT = "Describe this image in one short factual sentence. If it contains text, include the key text."

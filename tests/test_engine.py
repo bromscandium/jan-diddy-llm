@@ -32,3 +32,17 @@ def test_generate_reply(monkeypatch):
     resp = client.post("/v1/generate-reply", json={"messages": [{"username": "a", "text": "шо як"}]})
     assert resp.status_code == 200
     assert resp.json()["reply"] == "норм"
+
+
+def test_sanitize_image():
+    import io
+
+    from PIL import Image
+
+    from engine.utils.image import sanitize
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(buf, "PNG")
+    assert sanitize(buf.getvalue()) is not None
+    assert sanitize(b"not an image") is None
+    assert sanitize(b"") is None

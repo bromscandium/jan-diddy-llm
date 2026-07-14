@@ -10,7 +10,8 @@ engine/
 ├── schemas.py           ChatMessage{username,text,ts,user_id,message_id,reply_to}, ReplyTarget, Generate/React Request/Response
 ├── services/
 │   ├── reply.py         generate_reply orchestration (prime/strip, dossiers, candidates)
-│   └── reaction.py      pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
+│   ├── reaction.py      pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
+│   └── caption.py       caption_image: sanitize → vision model (moondream) → 1-line caption
 ├── backends/            ollama (/api/generate raw prefill) + gemini + get_backend()
 ├── retrieval/           asyncpg reads: examples (RAG, pgvector) + dossiers + embed/db
 ├── generation/
@@ -18,7 +19,8 @@ engine/
 │   ├── tuning.py        pick_temperature (dynamic, whole-context)
 │   └── rerank.py        pick_best over k candidates (bge-m3 relevance + anti-fragment)
 └── utils/
-    └── text.py          postprocess + trim_partial_word (trim/cap/gibberish text guards)
+    ├── text.py          postprocess + trim_partial_word (trim/cap/gibberish text guards)
+    └── image.py         sanitize: Pillow decode→re-encode PNG, allowlist jpg/png/webp, strip/limits
 ```
 Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine-local file.
 
@@ -38,8 +40,11 @@ Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine
 ## Emoji reaction (`/v1/react`)
 `POST /v1/react` (`ReactRequest{messages, chat_id?}` → `ReactResponse{emoji|null}`): the model picks ONE emoji from `REACT_EMOJIS` (config, small Telegram-valid set) as a reaction to the last message, or `null` if none fits. Prompt in `shared/prompts.py` (`REACT_SYSTEM`/`REACT_USER`); generation bypasses reply-postprocess (`clean=False`) since emoji-only output has no alnum. The bot calls this, then `setMessageReaction`.
 
+## Photo caption (`/v1/caption`)
+`POST /v1/caption` (`CaptionRequest{image_b64}` → `CaptionResponse{caption|null}`): sanitize the image (`utils/image.sanitize` — Pillow decode→re-encode PNG, allowlist `{jpg,png,webp}`, reject animated, cap px/bytes) → base64 → a small **vision model** (`VISION_MODEL=moondream`) via `/api/generate` → one-line **English** caption. The bot injects it as `[фото: <caption>]` into the context, replacing the `[фото]` placeholder — the persona (Gemma) understands English captions and reacts in Ukrainian, so **no translation step**. Prompt: `shared/prompts.CAPTION_PROMPT`. VRAM: moondream (~1.2GB) + persona (~2.7GB) fit 8GB together (needs `OLLAMA_MAX_LOADED_MODELS≥2`). Serve-only (training keeps `[фото]` — mild OOD until a re-export with photos + retrain).
+
 ## Auth
-Both `/v1/generate-reply` and `/v1/react` require header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
+`/v1/generate-reply`, `/v1/react`, `/v1/caption` all require header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
 
 ## Run locally
 Use the repo `dev.sh` (brings up engine+bot+DB+Ollama) — see `OPS.md`. Standalone:

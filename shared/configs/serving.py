@@ -42,4 +42,11 @@ class ServingSettings(BaseConfig):
     REACT_EMOJIS: list[str] = ["🔥", "👍", "👎", "❤️", "🥰", "😁", "🤔", "🤯", "😢", "💯", "🤣", "👀"]
     REACT_TEMPERATURE: float = 0.4
 
+    CAPTION_ENABLED: bool = True
+    VISION_MODEL: str = "moondream"
+    VISION_MAX_PX: int = 768
+    VISION_MAX_BYTES: int = 8_000_000
+    VISION_KEEP_ALIVE: str = "5m"
+    VISION_TEMPERATURE: float = 0.1
+
     ENGINE_SECRET: str | None = None

@@ -35,3 +35,11 @@ class ReactRequest(BaseModel):
 
 class ReactResponse(BaseModel):
     emoji: str | None = None
+
+
+class CaptionRequest(BaseModel):
+    image_b64: str
+
+
+class CaptionResponse(BaseModel):
+    caption: str | None = None

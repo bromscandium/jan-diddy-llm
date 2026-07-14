@@ -14,7 +14,6 @@ class ServingSettings(BaseConfig):
     DATABASE_URL: str | None = None
     RAG_ENABLED: bool = False
     RAG_TOP_K: int = 4
-    RAG_CANDIDATES: int = 50
     RAG_MIN_SIM: float = 0.35
     RAG_MIN_SCORE: int = 3
     RAG_BACKFILL: int = 5

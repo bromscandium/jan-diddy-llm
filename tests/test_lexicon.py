@@ -1,6 +1,5 @@
 from engine.generation.prompt import detect_mode
-from shared.lexicon import count, first_match, matches
-from shared.lexicon import detect_mood
+from shared.lexicon import count, detect_mood, first_match, matches
 
 
 def test_first_match_order_priority():

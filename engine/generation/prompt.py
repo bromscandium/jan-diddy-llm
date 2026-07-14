@@ -22,7 +22,7 @@ def _sanitize(text: str) -> str:
 
 
 def build_rewrite_prompt(seed: str) -> str:
-    return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=seed)
+    return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=_sanitize(seed))
 
 
 def _transcript(messages: list[ChatMessage]) -> str:

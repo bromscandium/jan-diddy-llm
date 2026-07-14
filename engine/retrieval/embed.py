@@ -13,9 +13,9 @@ def vec(embedding: list[float]) -> str:
     return "[" + ",".join(str(x) for x in embedding) + "]"
 
 
-async def embed(text: str) -> list[float] | None:
+async def embed(text: str, timeout: float = 60.0) -> list[float] | None:
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
                 f"{settings.OLLAMA_URL}/api/embeddings",
                 json={"model": settings.EMBED_MODEL, "prompt": text, "keep_alive": "1h"},

@@ -87,7 +87,11 @@ def parse_export(export_dir: Path, out_jsonl: Path, out_log: Path) -> tuple[int,
 
 
 def _next_version(clean_dir: Path, base: str) -> int:
-    vers = [int(m.group(1)) for fp in clean_dir.glob(f"{base}_v*.jsonl") if (m := re.search(r"_v(\d+)\.jsonl$", fp.name))]
+    vers = [
+        int(m.group(1))
+        for fp in clean_dir.glob(f"{base}_v*.jsonl")
+        if (m := re.search(r"_v(\d+)\.jsonl$", fp.name))
+    ]
     return max(vers, default=0) + 1
 
 

@@ -56,7 +56,7 @@ async def _embed(client: httpx.AsyncClient, text: str) -> list[float] | None:
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(y * y for y in b))
     return dot / (na * nb) if na and nb else 0.0
@@ -108,13 +108,15 @@ async def main() -> None:
             if rejected is None:
                 rejected = bads[n % len(bads)]
             mood = detect_mood(g["context"]) if persona.MOOD_TOKENS else None
+            chosen = target_line(persona_id, persona_name, g["reply"], mood)
+            rejected_text = target_line(persona_id, persona_name, rejected["reply"], mood)
             rec = {
                 "prompt": [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": f"{CHAT_HEADER}\n{g['context']}"},
                 ],
-                "chosen": [{"role": "assistant", "content": target_line(persona_id, persona_name, g["reply"], mood)}],
-                "rejected": [{"role": "assistant", "content": target_line(persona_id, persona_name, rejected["reply"], mood)}],
+                "chosen": [{"role": "assistant", "content": chosen}],
+                "rejected": [{"role": "assistant", "content": rejected_text}],
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             n += 1

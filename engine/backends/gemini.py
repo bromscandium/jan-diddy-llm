@@ -1,6 +1,7 @@
 import anyio
 
 from engine.backends.base import Backend
+from engine.utils.text import postprocess
 from shared.configs import serving as settings
 
 
@@ -28,4 +29,5 @@ class GeminiBackend(Backend):
             )
             return resp.text or ""
 
-        return (await anyio.to_thread.run_sync(_call)).strip()
+        text = (await anyio.to_thread.run_sync(_call)).strip()
+        return postprocess(text) if clean else text

@@ -32,7 +32,8 @@ def main() -> None:
     scored = []
     for i, s in enumerate(samples):
         text = _text(s, tokenizer)
-        ids = tokenizer(text, return_tensors="pt", truncation=True, max_length=MAX_SEQ_LENGTH).input_ids.to(model.device)
+        toks = tokenizer(text, return_tensors="pt", truncation=True, max_length=MAX_SEQ_LENGTH)
+        ids = toks.input_ids.to(model.device)
         with torch.no_grad():
             loss = model(ids, labels=ids).loss
         scored.append((float(loss), s))

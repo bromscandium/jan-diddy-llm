@@ -42,6 +42,8 @@ async def lifespan(app: FastAPI):
     (logger.info if ollama.startswith("ok") else logger.warning)(f"startup | ollama: {ollama}")
     db = await _check_db()
     (logger.info if db.startswith(("ok", "no ")) else logger.warning)(f"startup | db: {db}")
+    if not settings.ENGINE_SECRET:
+        logger.warning("startup | ENGINE_SECRET UNSET — auth OPEN; do not expose this port to untrusted networks.")
     logger.info(
         f"startup | format={persona.PERSONA_FORMAT} rag={'on' if settings.RAG_ENABLED else 'off'} "
         f"candidates={settings.NUM_CANDIDATES} max_tokens={settings.MAX_REPLY_TOKENS} ctx={settings.CONTEXT_MESSAGES}"

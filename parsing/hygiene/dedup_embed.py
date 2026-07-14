@@ -46,7 +46,7 @@ async def _embed(client: httpx.AsyncClient, text: str) -> list[float] | None:
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(y * y for y in b))
     return dot / (na * nb) if na and nb else 0.0
@@ -74,7 +74,7 @@ async def main() -> None:
         async with httpx.AsyncClient(timeout=60.0) as client:
             vecs = [await _embed(client, strip_speaker_prefix(_reply_text(s))) for s in kept]
         survivors, ref_vecs = [], []
-        for s, v in zip(kept, vecs):
+        for s, v in zip(kept, vecs, strict=False):
             if v and any(_cosine(v, rv) >= SIM_THRESHOLD for rv in ref_vecs):
                 n_embed += 1
                 continue

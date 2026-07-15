@@ -8,7 +8,7 @@ from shared.configs import evals, serving
 from shared.logger import logger
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = evals.ENGINE_URL + "/v1/generate-reply"
+URL = evals.ENGINE_URL + "/v1/text"
 
 _NOW = 1700000000
 _BUCKET_TS = {"щойно": 30, "недавно": 1800, "давно": 43200, "дуже давно": 172800}

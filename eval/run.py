@@ -7,7 +7,7 @@ from shared.configs import evals, serving
 from shared.logger import logger
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = evals.ENGINE_URL + "/v1/generate-reply"
+URL = evals.ENGINE_URL + "/v1/text"
 
 
 def _call(case: dict) -> str:

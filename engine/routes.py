@@ -29,7 +29,7 @@ async def health() -> dict:
     return {"status": "ok", "backend": settings.MODEL_BACKEND, "model": settings.OLLAMA_MODEL}
 
 
-@router.post("/v1/generate-reply", response_model=GenerateResponse, dependencies=[Depends(verify_secret)])
+@router.post("/v1/text", response_model=GenerateResponse, dependencies=[Depends(verify_secret)])
 async def generate_reply(req: GenerateRequest) -> GenerateResponse:
     return GenerateResponse(reply=await reply.generate_reply(req))
 

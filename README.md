@@ -1,6 +1,6 @@
 # jan-diddy-llm
 
-LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram persona bot (a passive listener that lives in its own repo). This repo turns real chat logs into a fine-tuned persona model and serves it as a FastAPI HTTP service (`POST /v1/generate-reply`) that the bot calls.
+LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram persona bot (a passive listener that lives in its own repo). This repo turns real chat logs into a fine-tuned persona model and serves it as a FastAPI HTTP service (`POST /v1/text`) that the bot calls.
 
 ## Docs
 - **`DATASET.md`** — data pipeline: parse → clean (media placeholders) → speaker/mood/timestamp-tagged training pairs, scoring/flywheel, preference datasets.

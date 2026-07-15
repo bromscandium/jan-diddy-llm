@@ -12,7 +12,7 @@ engine/
 │   ├── reply.py         generate_reply orchestration (prime/strip, dossiers, candidates)
 │   ├── reaction.py      pick_reaction: LLM picks one emoji from REACT_EMOJIS (or none)
 │   └── caption.py       caption_image: sanitize → vision model (moondream) → 1-line caption
-├── backends/            ollama (/api/generate raw prefill) + gemini + get_backend()
+├── providers/           persona providers: ollama (raw prefill) + gemini via get_provider() + client (shared ollama transport)
 ├── retrieval/           asyncpg reads: examples (RAG, pgvector) + dossiers + embed/db
 ├── generation/
 │   ├── prompt.py        build_prompt + _transcript + temporal note + reply markers

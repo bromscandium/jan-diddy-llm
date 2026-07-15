@@ -4,13 +4,13 @@ Guidance for working in this repository.
 
 ## What this is
 
-`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.4.0`.
+`jan-diddy-llm` — the persona engine + training pipeline for the JánDiddy Telegram bot (Python 3.14, FastAPI, Ollama, pgvector, Poetry). It serves a fine-tuned Gemma-3-4B persona over HTTP and holds the whole offline data → SFT → preference → GGUF pipeline. Version `5.5.0`.
 
 Companion repo: `../jan-diddy` (the bot). It calls this engine at `PERSONA_ENGINE_URL` with header `X-Engine-Secret` (== `ENGINE_SECRET`) and sends per-message `ts`/`user_id`. This repo never touches Telegram; the bot never loads the model.
 
 ## Structure
 
-- `engine/` — FastAPI service. `main.py` (app + startup checks), `routes.py` (HTTP + verify_secret), `services/` (`reply.generate_reply` orchestration + `reaction.pick_reaction` emoji), `backends/` (`ollama` raw prefill + `gemini`, `get_backend`), `retrieval/` (`examples` RAG + `dossiers` profile-lookup + `embed`/`db`), `generation/{prompt,tuning,rerank}.py`, `utils/{text,image}.py`, `schemas/` (base + generate/react/caption, with input caps).
+- `engine/` — FastAPI service. `main.py` (app + startup checks), `routes.py` (HTTP + verify_secret), `services/` (`reply.generate_reply` orchestration + `reaction.pick_reaction` emoji), `providers/` (`ollama` + `gemini` persona providers via `get_provider`, + `client` — shared ollama transport `generate/chat/embed/tags`), `retrieval/` (`examples` RAG + `dossiers` profile-lookup + `embed`/`db`), `generation/{prompt,tuning,rerank}.py`, `utils/{text,image}.py`, `schemas/` (base + generate/react/caption, with input caps).
 - `shared/` — code shared in spirit with the bot (no shared package — duplicated, see Parity). `rendering.py` (speaker/time/gap line rendering + `strip_speaker_prefix`), `lexicon.{json,py}` (data-driven mood/mode/temperature classifiers + `detect_mood`/`detect_mode`), `prompts.py` (all Ukrainian bot/LLM prompt content — SYSTEM_PROMPT, chat header, per-mode instructions, judge/dossier prompts), `logger.py`, `configs/`.
 - `shared/configs/` — pydantic settings split by domain (`base`, `dataset`, `persona`, `serving`, `parsing`, `training`, `eval`), `.env`-overridable via `from shared.configs import persona, serving, …`. No single `settings`. Persona id/name default to neutral `user0`/`persona` in code; real values (`user768717304`/`bromscandium`) live only in gitignored `.env`.
 - `parsing/` — offline data pipeline, grouped by stage: `ingest/` (parse_export, text, clean), `sft/` (build_finetune), `preference/` (build_orpo, build_kto), `labeling/` (judge_label, build_dossiers, grade — interactive good/bad+mood+mode CLI → `datasets/labeled/grades.jsonl` + DB write-back), `hygiene/` (dedup_embed, perplexity_filter). `inspect_dataset.py` (viewer). Run each via `python -m parsing.<group>.<module>`.

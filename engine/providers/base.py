@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 
-class Backend(ABC):
+class Provider(ABC):
     @abstractmethod
     async def generate(
         self,

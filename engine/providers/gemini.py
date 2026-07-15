@@ -1,11 +1,11 @@
 import anyio
 
-from engine.backends.base import Backend
+from engine.providers.base import Provider
 from engine.utils.text import postprocess
 from shared.configs import serving as settings
 
 
-class GeminiBackend(Backend):
+class GeminiProvider(Provider):
     def __init__(self) -> None:
         from google import genai
 

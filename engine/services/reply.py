@@ -2,10 +2,10 @@ import hashlib
 import json
 import os
 
-from engine.backends import get_backend
 from engine.generation.prompt import _transcript, build_prompt, build_rewrite_prompt
 from engine.generation.rerank import pick_best
 from engine.generation.tuning import pick_temperature
+from engine.providers import get_provider
 from engine.retrieval import fetch_dossiers, fetch_examples
 from engine.schemas import ChatMessage, GenerateRequest, ReplyTarget
 from shared.configs import persona
@@ -48,7 +48,7 @@ def _prime(messages: list[ChatMessage]) -> str | None:
 async def _rewrite(seed: str) -> str:
     if not seed:
         return ""
-    return await get_backend().generate(build_rewrite_prompt(seed), settings.TEMPERATURE)
+    return await get_provider().generate(build_rewrite_prompt(seed), settings.TEMPERATURE)
 
 
 def _persona_uid() -> int | None:
@@ -88,14 +88,14 @@ async def generate_reply(req: GenerateRequest) -> str:
     prompt = build_prompt(messages, mode=req.mode, target=req.target, examples=examples, dossiers=dossiers)
     temperature = pick_temperature(messages)
     prime = _prime(messages)
-    backend = get_backend()
+    provider = get_provider()
 
     n = max(1, settings.NUM_CANDIDATES)
     if n == 1:
-        reply = await backend.generate(prompt, temperature, prime=prime)
+        reply = await provider.generate(prompt, temperature, prime=prime)
         return strip_speaker_prefix(reply) if prime else reply
 
-    candidates = [await backend.generate(prompt, temperature, seed=i, prime=prime) for i in range(n)]
+    candidates = [await provider.generate(prompt, temperature, seed=i, prime=prime) for i in range(n)]
     if prime:
         candidates = [strip_speaker_prefix(c) for c in candidates]
     query = req.target.text if req.target else (messages[-1].text if messages else "")

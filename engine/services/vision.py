@@ -1,8 +1,7 @@
 import base64
 import binascii
 
-import httpx
-
+from engine.providers import client
 from engine.utils.image import sanitize
 from shared.configs import serving as settings
 from shared.logger import logger
@@ -19,19 +18,15 @@ async def _describe(image_b64: str, prompt: str) -> str | None:
     clean = sanitize(raw)
     if clean is None:
         return None
-    payload = {
-        "model": settings.VISION_MODEL,
-        "prompt": prompt,
-        "images": [base64.b64encode(clean).decode()],
-        "stream": False,
-        "keep_alive": settings.VISION_KEEP_ALIVE,
-        "options": {"temperature": settings.VISION_TEMPERATURE},
-    }
     try:
-        async with httpx.AsyncClient(timeout=settings.REQUEST_TIMEOUT) as client:
-            resp = await client.post(f"{settings.OLLAMA_URL}/api/generate", json=payload)
-            resp.raise_for_status()
-            return resp.json().get("response", "").strip() or None
+        data = await client.generate(
+            settings.VISION_MODEL,
+            prompt,
+            images=[base64.b64encode(clean).decode()],
+            keep_alive=settings.VISION_KEEP_ALIVE,
+            options={"temperature": settings.VISION_TEMPERATURE},
+        )
+        return data.get("response", "").strip() or None
     except Exception as exc:
         logger.warning(f"vision failed: {exc!r}")
         return None

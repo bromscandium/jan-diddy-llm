@@ -1,7 +1,5 @@
-import httpx
-
+from engine.providers import client
 from shared.configs import serving as settings
-from shared.logger import logger
 
 _TO_EMBED = f"""
     SELECT id, context FROM llm.successful_dialogs
@@ -14,17 +12,7 @@ def vec(embedding: list[float]) -> str:
 
 
 async def embed(text: str, timeout: float = 60.0) -> list[float] | None:
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{settings.OLLAMA_URL}/api/embeddings",
-                json={"model": settings.EMBED_MODEL, "prompt": text, "keep_alive": "1h"},
-            )
-            resp.raise_for_status()
-            return resp.json().get("embedding") or None
-    except Exception as exc:
-        logger.warning(f"embed failed: {exc!r}")
-        return None
+    return await client.embed(settings.EMBED_MODEL, text, timeout=timeout)
 
 
 async def backfill(conn) -> None:

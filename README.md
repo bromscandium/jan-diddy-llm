@@ -14,7 +14,7 @@ LLM persona engine + dataset/training tooling for the **jan-diddy** Telegram per
 datasets/     ALL data (gitignored — private chats): dirty/ (raw exports) · clean/ · finetune/ · orpo/ · kto/
 shared/       configs/ (dataset·persona·parsing·serving), lexicon (json+matcher), logger, persona, rendering, mood
 parsing/      exports → clean → training pairs; judge/dossier/dedup/perplexity tooling
-engine/       routes · service · backends · retrieval · schemas · generation/{prompt,tuning,rerank}
+engine/       routes · service · providers · retrieval · schemas · generation/{prompt,tuning,rerank}
 training/     QLoRA fine-tune (train_qlora), preference tuning (train_orpo/kto), GGUF export, Modelfiles
 engine/       FastAPI persona service (see engine/README.md)
 eval/         eval harness (cases + from-dataset sampling)

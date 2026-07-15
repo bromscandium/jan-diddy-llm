@@ -1,8 +1,8 @@
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 
+from engine.providers import client
 from engine.routes import router
 from shared.configs import persona
 from shared.configs import serving as settings
@@ -11,10 +11,7 @@ from shared.logger import logger
 
 async def _check_ollama() -> str:
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(f"{settings.OLLAMA_URL}/api/tags")
-            resp.raise_for_status()
-            names = [m["name"] for m in resp.json().get("models", [])]
+        names = await client.tags()
     except Exception as exc:
         return f"UNREACHABLE ({exc!r})"
     if settings.OLLAMA_MODEL in names or f"{settings.OLLAMA_MODEL}:latest" in names:

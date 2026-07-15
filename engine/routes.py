@@ -3,15 +3,15 @@ import secrets
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from engine.schemas import (
-    CaptionRequest,
-    CaptionResponse,
     GenerateRequest,
     GenerateResponse,
+    ImageRequest,
+    ImageResponse,
     ReactRequest,
     ReactResponse,
 )
 from engine.services import reaction, reply
-from engine.services.caption import caption_image
+from engine.services.vision import describe_gif, describe_image
 from shared.configs import serving as settings
 
 router = APIRouter()
@@ -39,6 +39,11 @@ async def react(req: ReactRequest) -> ReactResponse:
     return ReactResponse(emoji=await reaction.pick_reaction(req))
 
 
-@router.post("/v1/caption", response_model=CaptionResponse, dependencies=[Depends(verify_secret)])
-async def caption(req: CaptionRequest) -> CaptionResponse:
-    return CaptionResponse(caption=await caption_image(req.image_b64))
+@router.post("/v1/image", response_model=ImageResponse, dependencies=[Depends(verify_secret)])
+async def image(req: ImageRequest) -> ImageResponse:
+    return ImageResponse(caption=await describe_image(req.image_b64))
+
+
+@router.post("/v1/gif", response_model=ImageResponse, dependencies=[Depends(verify_secret)])
+async def gif(req: ImageRequest) -> ImageResponse:
+    return ImageResponse(caption=await describe_gif(req.image_b64))

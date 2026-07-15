@@ -40,11 +40,15 @@ Config lives in `shared/configs/` (`persona` · `serving` · …), not an engine
 ## Emoji reaction (`/v1/react`)
 `POST /v1/react` (`ReactRequest{messages, chat_id?}` → `ReactResponse{emoji|null}`): the model picks ONE emoji from `REACT_EMOJIS` (config, small Telegram-valid set) as a reaction to the last message, or `null` if none fits. Prompt in `shared/prompts.py` (`REACT_SYSTEM`/`REACT_USER`); generation bypasses reply-postprocess (`clean=False`) since emoji-only output has no alnum. The bot calls this, then `setMessageReaction`.
 
-## Photo caption (`/v1/caption`)
-`POST /v1/caption` (`CaptionRequest{image_b64}` → `CaptionResponse{caption|null}`): sanitize the image (`utils/image.sanitize` — Pillow decode→re-encode PNG, allowlist `{jpg,png,webp}`, reject animated, cap px/bytes) → base64 → a small **vision model** (`VISION_MODEL=moondream`) via `/api/generate` → one-line **English** caption. The bot injects it as `[фото: <caption>]` into the context, replacing the `[фото]` placeholder — the persona (Gemma) understands English captions and reacts in Ukrainian, so **no translation step**. Prompt: `shared/prompts.CAPTION_PROMPT`. VRAM: moondream (~1.2GB) + persona (~2.7GB) fit 8GB together (needs `OLLAMA_MAX_LOADED_MODELS≥2`). Serve-only (training keeps `[фото]` — mild OOD until a re-export with photos + retrain).
+## Vision (`/v1/image`, `/v1/gif`)
+Both take `ImageRequest{image_b64}` → `ImageResponse{caption|null}` and share `services/vision._describe`: sanitize the image (`utils/image.sanitize` — Pillow decode→re-encode PNG, allowlist `{jpg,png,webp}`, reject animated, cap px/bytes) → base64 → a small **vision model** (`VISION_MODEL=moondream`) via `/api/generate` → one-line **English** caption. Only the **prompt** differs:
+- `POST /v1/image` (`IMAGE_PROMPT`) — factual one-sentence description; the bot injects `[фото: <caption>]`, replacing `[фото]`.
+- `POST /v1/gif` (`GIF_PROMPT`) — reaction/meme-aware phrase (what it shows + the emotion it conveys); the bot sends the Telegram `animation.thumbnail` (a static JPEG — no ffmpeg needed) and injects `[гіф: <caption>]`, replacing `[гіф]`.
+
+The persona (Gemma) understands English captions and reacts in Ukrainian, so **no translation step**. VRAM: moondream (~1.2GB) + persona (~2.7GB) fit 8GB together (needs `OLLAMA_MAX_LOADED_MODELS≥2`). Serve-only (training keeps `[фото]`/`[гіф]` — mild OOD until a re-export with media + retrain).
 
 ## Auth
-`/v1/generate-reply`, `/v1/react`, `/v1/caption` all require header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
+`/v1/generate-reply`, `/v1/react`, `/v1/image`, `/v1/gif` all require header `X-Engine-Secret == ENGINE_SECRET` (constant-time compare). If `ENGINE_SECRET` is unset, auth is open (dev only). The bot sends it from `PERSONA_ENGINE_SECRET`.
 
 ## Run locally
 Use the repo `dev.sh` (brings up engine+bot+DB+Ollama) — see `OPS.md`. Standalone:

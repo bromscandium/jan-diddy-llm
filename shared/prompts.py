@@ -24,6 +24,7 @@ ADDRESSED = {
     "greet": "{who} вітається: {quote}. Привітайся у відповідь коротко і в своєму стилі.",
     "default": "{who} звертається саме до тебе: {quote}. Дай коротку змістовну відповідь по суті.",
 }
+REPLY_CONTEXT = "Це репліка у відповідь на «{parent}». "
 
 SPONTANEOUS = {
     "absurd": "Розмова пішла в абсурд/сюр — підіграй у тому ж дусі, коротко й смішно, не сприймай буквально.",
@@ -52,4 +53,9 @@ REACT_SYSTEM = (
 )
 REACT_USER = "{context}\n\nСписок: {options}\nРеакція на останнє повідомлення (один символ або -):"
 
-CAPTION_PROMPT = "Describe this image in one short factual sentence. If it contains text, include the key text."
+IMAGE_PROMPT = "Describe this image in one short factual sentence. If it contains text, include the key text."
+GIF_PROMPT = (
+    "This is a still frame from a short animated GIF, usually a reaction or meme. "
+    "In one short phrase, describe what it shows and the emotion or reaction it conveys. "
+    "If it contains text, include it."
+)

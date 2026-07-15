@@ -6,10 +6,10 @@ import httpx
 from engine.utils.image import sanitize
 from shared.configs import serving as settings
 from shared.logger import logger
-from shared.prompts import CAPTION_PROMPT
+from shared.prompts import GIF_PROMPT, IMAGE_PROMPT
 
 
-async def caption_image(image_b64: str) -> str | None:
+async def _describe(image_b64: str, prompt: str) -> str | None:
     if not settings.CAPTION_ENABLED:
         return None
     try:
@@ -21,7 +21,7 @@ async def caption_image(image_b64: str) -> str | None:
         return None
     payload = {
         "model": settings.VISION_MODEL,
-        "prompt": CAPTION_PROMPT,
+        "prompt": prompt,
         "images": [base64.b64encode(clean).decode()],
         "stream": False,
         "keep_alive": settings.VISION_KEEP_ALIVE,
@@ -33,5 +33,13 @@ async def caption_image(image_b64: str) -> str | None:
             resp.raise_for_status()
             return resp.json().get("response", "").strip() or None
     except Exception as exc:
-        logger.warning(f"caption failed: {exc!r}")
+        logger.warning(f"vision failed: {exc!r}")
         return None
+
+
+async def describe_image(image_b64: str) -> str | None:
+    return await _describe(image_b64, IMAGE_PROMPT)
+
+
+async def describe_gif(image_b64: str) -> str | None:
+    return await _describe(image_b64, GIF_PROMPT)

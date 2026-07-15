@@ -11,3 +11,6 @@ class PersonaSettings(BaseConfig):
     TEMPORAL_NOTE: bool = True
     TEMPORAL_TZ: str = "Europe/Bratislava"
     REPLY_MARKERS: bool = True
+    REPLY_PARENT_HINT: bool = False
+    CONTEXT_THREAD_FOCUS: bool = False
+    CONTEXT_TAIL: int = 6

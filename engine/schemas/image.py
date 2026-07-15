@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 from engine.schemas.base import MAX_IMAGE_B64
 
 
-class CaptionRequest(BaseModel):
+class ImageRequest(BaseModel):
     image_b64: str = Field(max_length=MAX_IMAGE_B64)
 
 
-class CaptionResponse(BaseModel):
+class ImageResponse(BaseModel):
     caption: str | None = None

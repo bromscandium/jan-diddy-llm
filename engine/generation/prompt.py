@@ -8,6 +8,7 @@ from shared.prompts import (
     CHAT_HEADER,
     DOSSIER_LINE,
     EXAMPLES_HEADER,
+    REPLY_CONTEXT,
     REWRITE_INSTRUCTION,
     SPONTANEOUS,
     SYSTEM_PROMPT,
@@ -49,9 +50,45 @@ def _transcript(messages: list[ChatMessage]) -> str:
     return "\n".join(lines)
 
 
-def _addressed_instruction(mode: str, target: ReplyTarget) -> str:
+def _target_message(messages: list[ChatMessage], target: ReplyTarget) -> ChatMessage | None:
+    for m in reversed(messages):
+        if m.text == target.text and (target.user_id is None or m.user_id == target.user_id):
+            return m
+    return messages[-1] if messages else None
+
+
+def _parent_text(messages: list[ChatMessage], target: ReplyTarget) -> str | None:
+    tgt = _target_message(messages, target)
+    if not tgt or not tgt.reply_to:
+        return None
+    by_id = {m.message_id: m for m in messages if m.message_id}
+    parent = by_id.get(tgt.reply_to)
+    return _sanitize(parent.text) if parent and parent.text else None
+
+
+def _thread_focus(messages: list[ChatMessage], target: ReplyTarget | None) -> list[ChatMessage]:
+    if not settings.CONTEXT_THREAD_FOCUS or not target:
+        return messages
+    tgt = _target_message(messages, target)
+    if not tgt:
+        return messages
+    by_id = {m.message_id: m for m in messages if m.message_id}
+    chain: set[int] = set()
+    cur: ChatMessage | None = tgt
+    while cur and cur.message_id:
+        chain.add(cur.message_id)
+        cur = by_id.get(cur.reply_to) if cur.reply_to else None
+    tail = {id(m) for m in messages[-settings.CONTEXT_TAIL:]}
+    focused = [m for m in messages if (m.message_id in chain) or (id(m) in tail)]
+    return focused or messages
+
+
+def _addressed_instruction(mode: str, target: ReplyTarget, parent: str | None = None) -> str:
     tmpl = ADDRESSED.get(mode, ADDRESSED["default"])
-    return tmpl.format(who=target.username, quote=f"«{_sanitize(target.text)}»")
+    instr = tmpl.format(who=target.username, quote=f"«{_sanitize(target.text)}»")
+    if settings.REPLY_PARENT_HINT and parent:
+        return REPLY_CONTEXT.format(parent=parent) + instr
+    return instr
 
 
 def _spontaneous_instruction(mode: str) -> str:
@@ -75,9 +112,11 @@ def build_prompt(
         note = temporal_note(max((m.ts for m in messages if m.ts), default=None), settings.TEMPORAL_TZ)
         if note:
             parts.append(note)
-    parts.append(f"{CHAT_HEADER}\n{_transcript(messages)}")
+    focused = _thread_focus(messages, target)
+    parts.append(f"{CHAT_HEADER}\n{_transcript(focused)}")
     if mode == "addressed" and target:
-        parts.append(_addressed_instruction(detect_mode(target.text), target))
+        parent = _parent_text(messages, target)
+        parts.append(_addressed_instruction(detect_mode(target.text), target, parent))
     else:
         last = messages[-1].text if messages else ""
         parts.append(_spontaneous_instruction(detect_mode(last)))

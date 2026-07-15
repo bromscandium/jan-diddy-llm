@@ -54,6 +54,8 @@ _MODEL: dict | None = None
 
 def _load_model() -> dict | None:
     global _MODEL
+    if not settings.RERANK_LEARNED:
+        return None
     if _MODEL is None:
         path = settings.RERANK_MODEL_FILE
         if path and os.path.exists(path):

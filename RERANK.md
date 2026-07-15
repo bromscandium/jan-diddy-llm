@@ -37,6 +37,28 @@ an empty `будь ласка!🙏😊` (+0.666). Hand-tuned weights don't rank 
 - Top-1 on the live example (`так`): the substantive candidate scores `p=0.720`, above the
   generic `будь ласка!` at `p=0.631` — it fixes the exact failure we started from.
 
+## Acceptance measured — learned v1 underperforms (do not ship as default)
+
+Harvested 16 real candidate sets (3 candidates each) from `grades.jsonl` contexts, labeled the
+intended winner (`datasets/reranker/eval.jsonl`), measured top-1 agreement:
+
+| ranker | top-1 agreement |
+|--------|-----------------|
+| learned v1 | 4/16 = 0.25 |
+| Phase-0 heuristic | 6/16 = 0.38 |
+| random (3-way) | ~0.33 |
+
+The learned model scores **below random and below the heuristic** — `AUC=0.71` on absolute
+good/bad labels did NOT transfer to picking the better candidate among same-model samples
+(the distribution-mismatch the design flagged). So the learned reranker is **gated behind
+`RERANK_LEARNED=False`**; serve uses Phase-0 by default. Caveats: labels are an LLM-judge proxy
+(not the persona's own taste), n=16 is small, and candidates are all mediocre (generator ceiling).
+
+**The real fix is the training signal, not more of the same labels.** Absolute good/bad can't
+teach "which of these N is better." Train on **within-context pairwise preference**
+(winner > losers) harvested exactly like `datasets/reranker/eval.jsonl`. Until there's enough of
+that, the heuristic stays the default.
+
 ## Data & training
 
 - Labels: `datasets/labeled/grades.jsonl` (human good/bad from `parsing.labeling.grade`).

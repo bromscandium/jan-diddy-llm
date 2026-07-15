@@ -16,3 +16,4 @@ class PersonaSettings(BaseConfig):
     CONTEXT_TAIL: int = 6
     PERSONA_OWNER_ID: int = 0
     PERSONA_OWNER_LABEL: str = ""
+    REPLY_OPT_OUT: bool = False

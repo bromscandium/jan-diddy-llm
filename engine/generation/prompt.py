@@ -8,6 +8,7 @@ from shared.prompts import (
     CHAT_HEADER,
     DOSSIER_LINE,
     EXAMPLES_HEADER,
+    OPT_OUT_HINT,
     REPLY_CONTEXT,
     REWRITE_INSTRUCTION,
     SPONTANEOUS,
@@ -126,8 +127,11 @@ def build_prompt(
     parts.append(f"{CHAT_HEADER}\n{_transcript(focused)}")
     if mode == "addressed" and target:
         parent = _parent_text(messages, target)
-        parts.append(_addressed_instruction(detect_mode(target.text), target, parent))
+        instruction = _addressed_instruction(detect_mode(target.text), target, parent)
     else:
         last = messages[-1].text if messages else ""
-        parts.append(_spontaneous_instruction(detect_mode(last)))
+        instruction = _spontaneous_instruction(detect_mode(last))
+    if settings.REPLY_OPT_OUT:
+        instruction += OPT_OUT_HINT
+    parts.append(instruction)
     return "\n\n".join(parts)

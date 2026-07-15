@@ -97,3 +97,10 @@ produced live:
 - Phase 2 (a full cross-encoder trained on `build_orpo` pairs) is stronger but needs a GPU —
   blocked on 8GB like ORPO (see ROADMAP). ORPO fixes the generator; the reranker fixes the
   selector — complementary.
+
+## Related constraint — RAG few-shot
+
+RAG (past good replies injected as few-shot) is a *different* use of `bge-m3`, and it stays OFF
+on the 4B persona: stacking exemplars in the live tagged format blurs the turn boundary and
+degenerates output (single-char "Н"), worst under jailbreak prompts. See the RAG constraint in
+`ROADMAP.md`. The reranker does not depend on RAG — it only scores already-generated candidates.

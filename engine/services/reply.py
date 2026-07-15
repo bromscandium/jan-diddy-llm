@@ -1,3 +1,7 @@
+import hashlib
+import json
+import os
+
 from engine.backends import get_backend
 from engine.generation.prompt import _transcript, build_prompt, build_rewrite_prompt
 from engine.generation.rerank import pick_best
@@ -8,7 +12,22 @@ from shared.configs import persona
 from shared.configs import serving as settings
 from shared.identity import display_for, mentioned_user_ids
 from shared.lexicon import detect_mood
+from shared.logger import logger
 from shared.rendering import strip_speaker_prefix
+
+
+def _capture(prompt: str, query: str, candidates: list[str], picked: str) -> None:
+    if not settings.RERANK_CAPTURE:
+        return
+    try:
+        key = hashlib.sha1(("|".join([prompt, *candidates])).encode()).hexdigest()[:16]
+        rec = {"key": key, "prompt": prompt, "query": query, "candidates": candidates, "picked": picked}
+        path = settings.RERANK_CAPTURE_FILE
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        logger.warning(f"rerank capture failed: {exc!r}")
 
 
 def _rag_query(messages: list[ChatMessage]) -> str:
@@ -80,4 +99,6 @@ async def generate_reply(req: GenerateRequest) -> str:
     if prime:
         candidates = [strip_speaker_prefix(c) for c in candidates]
     query = req.target.text if req.target else (messages[-1].text if messages else "")
-    return await pick_best(candidates, query)
+    picked = await pick_best(candidates, query)
+    _capture(f"{prompt}\n{prime}" if prime else prompt, query, candidates, picked)
+    return picked

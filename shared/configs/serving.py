@@ -41,6 +41,8 @@ class ServingSettings(BaseConfig):
     RERANK_SIM_WEIGHT: float = 0.5
     RERANK_LEARNED: bool = False
     RERANK_MODEL_FILE: str = "datasets/reranker/model.json"
+    RERANK_CAPTURE: bool = False
+    RERANK_CAPTURE_FILE: str = "datasets/reranker/pending.jsonl"
 
     REACT_EMOJIS: list[str] = ["🔥", "👍", "👎", "❤️", "🥰", "😁", "🤔", "🤯", "😢", "💯", "🤣", "👀"]
     REACT_TEMPERATURE: float = 0.4

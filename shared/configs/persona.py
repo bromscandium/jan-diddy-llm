@@ -14,3 +14,5 @@ class PersonaSettings(BaseConfig):
     REPLY_PARENT_HINT: bool = False
     CONTEXT_THREAD_FOCUS: bool = False
     CONTEXT_TAIL: int = 6
+    PERSONA_OWNER_ID: int = 0
+    PERSONA_OWNER_LABEL: str = ""

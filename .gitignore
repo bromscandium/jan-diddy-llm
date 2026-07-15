@@ -1,6 +1,7 @@
 .claude
 datasets
 
+*.dump
 # python
 __pycache__/
 *.py[cod]

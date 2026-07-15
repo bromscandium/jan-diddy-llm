@@ -67,6 +67,26 @@ that, the heuristic stays the default.
 - Retrain: `python -m parsing.preference.train_reranker` (needs Ollama + `bge-m3`). Cheap, CPU,
   seconds. Re-run after grading more — this is the flywheel.
 
+## Capture (the pairwise flywheel)
+
+The right training signal is **within-context pairwise** (which of these N candidates is best
+*for this context*), not absolute good/bad — see the acceptance result above. That data is
+produced live:
+
+1. **Capture** — with `RERANK_CAPTURE=true`, `reply.generate_reply` appends every multi-candidate
+   turn to `RERANK_CAPTURE_FILE` (`datasets/reranker/pending.jsonl`):
+   `{key, prompt, query, candidates, picked}`. `prompt` is exactly what the model saw (post
+   thread-focus + parent-hint, plus the persona prime), so features at label time match serve.
+   `key` = sha1(prompt + candidates) for dedup. Write is best-effort (try/except, never blocks a
+   reply) and only fires when there is more than one candidate.
+2. **Label** (planned) — a `grade`-style TUI over `pending.jsonl`: show context + numbered
+   candidates, pick the winner (or skip), append `{context, query, winner, losers}` pairs.
+3. **Train pairwise** (planned) — `train_reranker` pairwise mode: logistic on
+   `features(winner) − features(loser)`, directly optimizing "winner ranks above loser". Same
+   feature model, correct loss.
+
+`datasets/reranker/eval.jsonl` (16 hand-labeled sets) is the current acceptance set for this loop.
+
 ## Caveats & next steps
 
 - Labels are absolute good/bad and "good" is mostly real human text; the reranker discriminates

@@ -26,9 +26,15 @@ def build_rewrite_prompt(seed: str) -> str:
     return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=_sanitize(seed))
 
 
+def _is_owner(user_id: int | None) -> bool:
+    return bool(settings.PERSONA_OWNER_ID and settings.PERSONA_OWNER_LABEL and user_id == settings.PERSONA_OWNER_ID)
+
+
 def _speaker(m: ChatMessage) -> tuple[str | None, str]:
     if settings.PERSONA_ACCOUNT_ID and m.user_id == settings.PERSONA_ACCOUNT_ID:
         return settings.PERSONA_SPEAKER_ID, settings.PERSONA_DISPLAY
+    if _is_owner(m.user_id):
+        return f"user{settings.PERSONA_OWNER_ID}0", settings.PERSONA_OWNER_LABEL
     return (f"user{m.user_id}" if m.user_id else None), m.username
 
 
@@ -83,9 +89,13 @@ def _thread_focus(messages: list[ChatMessage], target: ReplyTarget | None) -> li
     return focused or messages
 
 
+def _who(target: ReplyTarget) -> str:
+    return settings.PERSONA_OWNER_LABEL if _is_owner(target.user_id) else target.username
+
+
 def _addressed_instruction(mode: str, target: ReplyTarget, parent: str | None = None) -> str:
     tmpl = ADDRESSED.get(mode, ADDRESSED["default"])
-    instr = tmpl.format(who=target.username, quote=f"«{_sanitize(target.text)}»")
+    instr = tmpl.format(who=_who(target), quote=f"«{_sanitize(target.text)}»")
     if settings.REPLY_PARENT_HINT and parent:
         return REPLY_CONTEXT.format(parent=parent) + instr
     return instr

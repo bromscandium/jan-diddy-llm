@@ -37,6 +37,9 @@ class ServingSettings(BaseConfig):
     NUM_CANDIDATES: int = 2
     RERANK_MIN_LEN: int = 8
     RERANK_MAX_LEN: int = 90
+    RERANK_LONG_PENALTY: float = -0.05
+    RERANK_SIM_WEIGHT: float = 0.5
+    RERANK_MODEL_FILE: str = "datasets/reranker/model.json"
 
     REACT_EMOJIS: list[str] = ["🔥", "👍", "👎", "❤️", "🥰", "😁", "🤔", "🤯", "😢", "💯", "🤣", "👀"]
     REACT_TEMPERATURE: float = 0.4

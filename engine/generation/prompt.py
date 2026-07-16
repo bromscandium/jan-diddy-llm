@@ -8,6 +8,7 @@ from shared.prompts import (
     CHAT_HEADER,
     DOSSIER_LINE,
     EXAMPLES_HEADER,
+    GREETING,
     OPT_OUT_HINT,
     REPLY_CONTEXT,
     REWRITE_INSTRUCTION,
@@ -25,6 +26,10 @@ def _sanitize(text: str) -> str:
 
 def build_rewrite_prompt(seed: str) -> str:
     return f"{SYSTEM_PROMPT}\n\n" + REWRITE_INSTRUCTION.format(seed=_sanitize(seed))
+
+
+def build_greeting_prompt() -> str:
+    return f"{SYSTEM_PROMPT}\n\n{GREETING}"
 
 
 def _is_owner(user_id: int | None) -> bool:

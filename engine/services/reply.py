@@ -2,7 +2,7 @@ import hashlib
 import json
 import os
 
-from engine.generation.prompt import _transcript, build_prompt, build_rewrite_prompt
+from engine.generation.prompt import _transcript, build_greeting_prompt, build_prompt, build_rewrite_prompt
 from engine.generation.rerank import pick_best
 from engine.generation.tuning import pick_temperature
 from engine.providers import get_provider
@@ -51,6 +51,12 @@ async def _rewrite(seed: str) -> str:
     return await get_provider().generate(build_rewrite_prompt(seed), settings.TEMPERATURE)
 
 
+async def _greeting() -> str:
+    prime = _prime([])
+    reply = await get_provider().generate(build_greeting_prompt(), settings.TEMPERATURE, prime=prime)
+    return strip_speaker_prefix(reply) if prime else reply
+
+
 def _persona_uid() -> int | None:
     pid = persona.PERSONA_SPEAKER_ID
     return int(pid[4:]) if pid.startswith("user") and pid[4:].isdigit() else None
@@ -80,6 +86,8 @@ async def _collect_dossiers(messages: list[ChatMessage], target: ReplyTarget | N
 async def generate_reply(req: GenerateRequest) -> str:
     if req.mode == "rewrite":
         return await _rewrite(req.messages[-1].text if req.messages else "")
+    if req.mode == "greeting":
+        return await _greeting()
 
     messages = req.messages[-settings.CONTEXT_MESSAGES:]
     target_username = req.target.username if req.target else None

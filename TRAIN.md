@@ -8,7 +8,7 @@ RTX 5060 Laptop, **8 GB VRAM**, WSL2. Everything must fit 8 GB. Gotchas:
 - Launch long jobs with `setsid <py> ... > log 2>&1 </dev/null &` (plain `nohup` dies on the shell-snapshot bug before python starts).
 - HF downloads stall on the Xet CDN → `HF_HUB_DISABLE_XET=1 HF_HUB_ENABLE_HF_TRANSFER=0`.
 - Ollama model thrash: keep `OLLAMA_MAX_LOADED_MODELS=2` so bge-m3 (RAG/judge) and the LLM coexist.
-- The training stack lives in a separate `training/.venv` (plain pip — torch/unsloth are CUDA wheels poetry won't resolve cleanly). Its exact pinned combo (unsloth/torch/trl/transformers/…) is recorded in `pyproject.toml` `[dependency-groups] training` as the source-of-truth version record; provision the venv per the unsloth install docs, not `poetry install`.
+- The training stack lives in a separate `training/.venv` (plain pip — torch/unsloth are CUDA wheels poetry won't resolve cleanly). Its exact pinned combo (unsloth/torch/trl/transformers/…) is recorded in `pyproject.toml` `[dependency-groups] training` as the source-of-truth version record. The venv is disposable — recreate it with `training/scripts/setup_training_venv.sh` (uv provisions python 3.12 + `uv pip install`s the pinned group straight from `pyproject.toml`); ~7.6GB, so it's fine to delete between training runs and rebuild on demand. Not `poetry install`.
 
 ## SFT — QLoRA (`training/sft/train_qlora.py`)
 - unsloth `FastLanguageModel`, 4-bit QLoRA on `unsloth/gemma-3-4b-it`; frozen base + LoRA (r=16) on `q/k/v/o + gate/up/down`; only adapters train.

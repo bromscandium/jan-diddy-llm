@@ -1,10 +1,12 @@
 from engine.schemas.base import ChatMessage, ReplyTarget
+from engine.schemas.dossier import DossierRefreshRequest
 from engine.schemas.generate import GenerateRequest, GenerateResponse
 from engine.schemas.image import ImageRequest, ImageResponse
 from engine.schemas.react import ReactRequest, ReactResponse
 
 __all__ = [
     "ChatMessage",
+    "DossierRefreshRequest",
     "GenerateRequest",
     "GenerateResponse",
     "ImageRequest",

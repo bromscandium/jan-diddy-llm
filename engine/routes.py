@@ -1,8 +1,10 @@
+import asyncio
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from engine.schemas import (
+    DossierRefreshRequest,
     GenerateRequest,
     GenerateResponse,
     ImageRequest,
@@ -10,7 +12,7 @@ from engine.schemas import (
     ReactRequest,
     ReactResponse,
 )
-from engine.services import reaction, reply
+from engine.services import dossier, reaction, reply
 from engine.services.vision import describe_gif, describe_image
 from shared.configs import serving as settings
 
@@ -47,3 +49,9 @@ async def image(req: ImageRequest) -> ImageResponse:
 @router.post("/v1/gif", response_model=ImageResponse, dependencies=[Depends(verify_secret)])
 async def gif(req: ImageRequest) -> ImageResponse:
     return ImageResponse(caption=await describe_gif(req.image_b64))
+
+
+@router.post("/v1/dossiers/refresh", dependencies=[Depends(verify_secret)])
+async def dossiers_refresh(req: DossierRefreshRequest) -> dict:
+    asyncio.create_task(dossier.refresh(req.user_ids))
+    return {"queued": len(req.user_ids)}

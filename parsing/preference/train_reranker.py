@@ -2,10 +2,9 @@ import asyncio
 import json
 import os
 
-import httpx
-
 from engine.generation.rerank import FEATURES, features
-from shared.configs import parsing, serving
+from parsing.embed import embed
+from shared.configs import serving
 from shared.logger import logger
 from shared.rendering import strip_speaker_prefix
 
@@ -25,20 +24,6 @@ def _last_query(context: str) -> str:
             continue
         return line.split(": ", 1)[1].strip() if ": " in line else line
     return ""
-
-
-async def _embed(client: httpx.AsyncClient, text: str) -> list[float] | None:
-    if not text:
-        return None
-    try:
-        resp = await client.post(
-            f"{parsing.OLLAMA_URL}/api/embeddings",
-            json={"model": parsing.EMBED_MODEL, "prompt": text, "keep_alive": "1h"},
-        )
-        resp.raise_for_status()
-        return resp.json().get("embedding") or None
-    except Exception:
-        return None
 
 
 def _mean_vec(vecs: list[list[float]]) -> list[float] | None:
@@ -106,10 +91,9 @@ async def main() -> None:
         logger.info("no graded rows")
         return
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        for r in rows:
-            r["rv"] = await _embed(client, r["reply"])
-            r["qv"] = await _embed(client, r["query"])
+    for r in rows:
+        r["rv"] = await embed(r["reply"])
+        r["qv"] = await embed(r["query"])
 
     test_idx = set(range(0, len(rows), _TEST_EVERY))
     tr = [r for i, r in enumerate(rows) if i not in test_idx]

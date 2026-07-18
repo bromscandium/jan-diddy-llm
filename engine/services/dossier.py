@@ -1,3 +1,6 @@
+import asyncpg
+import httpx
+
 from engine.providers import client
 from engine.retrieval.db import connect
 from shared.configs import parsing
@@ -25,6 +28,7 @@ async def _summarize(name: str, msgs: list[str]) -> str | None:
 
 async def refresh(user_ids: list[int]) -> None:
     if not settings.DATABASE_URL or not user_ids:
+        logger.debug("no DB / no user_ids")
         return
     done = 0
     try:
@@ -44,7 +48,7 @@ async def refresh(user_ids: list[int]) -> None:
                         uid, name, notes,
                     )
                 done += 1
-    except Exception as exc:
+    except (asyncpg.PostgresError, httpx.HTTPError, OSError) as exc:
         logger.warning(f"dossier refresh failed: {exc!r}")
         return
     logger.info(f"dossiers refreshed: {done}/{len(user_ids)}")

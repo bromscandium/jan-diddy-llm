@@ -1,20 +1,17 @@
 import asyncio
 import json
-import math
 import os
 
 import asyncpg
-import httpx
 
-from parsing.preference.filters import clean_reply, is_usable
+from parsing.embed import embed
+from parsing.preference.filters import clean_reply, is_usable, pref_prompt
 from shared.configs import parsing, persona
 from shared.lexicon import detect_mood
 from shared.logger import logger
-from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
 from shared.rendering import target_line
+from shared.vectors import cosine
 
-OLLAMA_URL = parsing.OLLAMA_URL
-EMBED_MODEL = parsing.EMBED_MODEL
 GOOD_MIN = parsing.ORPO_GOOD_MIN
 BAD_MAX = parsing.ORPO_BAD_MAX
 MAX_PER_USER = parsing.ORPO_MAX_PER_USER
@@ -51,25 +48,6 @@ def _combined(human: int, judge: int | None, verdict: str | None) -> int:
     return 0
 
 
-async def _embed(client: httpx.AsyncClient, text: str) -> list[float] | None:
-    try:
-        resp = await client.post(
-            f"{OLLAMA_URL}/api/embeddings",
-            json={"model": EMBED_MODEL, "prompt": text, "keep_alive": "1h"},
-        )
-        resp.raise_for_status()
-        return resp.json().get("embedding") or None
-    except Exception:
-        return None
-
-
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    return dot / (na * nb) if na and nb else 0.0
-
-
 async def main() -> None:
     url = parsing.DATABASE_URL
     conn = await asyncpg.connect(url)
@@ -100,11 +78,10 @@ async def main() -> None:
         logger.info(f"not enough data: goods={len(goods)} bads={len(bads)}")
         return
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        for g in goods:
-            g["vec"] = await _embed(client, g["context"])
-        for b in bads:
-            b["vec"] = await _embed(client, b["context"])
+    for g in goods:
+        g["vec"] = await embed(g["context"])
+    for b in bads:
+        b["vec"] = await embed(b["context"])
 
     os.makedirs(os.path.dirname(OUT_FILE), exist_ok=True)
     persona_id = persona.PERSONA_SPEAKER_ID
@@ -114,7 +91,7 @@ async def main() -> None:
         for g in goods:
             rejected = None
             if g.get("vec"):
-                scored = [(_cosine(g["vec"], b["vec"]), b) for b in bads if b.get("vec")]
+                scored = [(cosine(g["vec"], b["vec"]), b) for b in bads if b.get("vec")]
                 if scored:
                     scored.sort(key=lambda x: x[0], reverse=True)
                     rejected = scored[0][1]
@@ -124,10 +101,7 @@ async def main() -> None:
             chosen = target_line(persona_id, persona_name, g["reply"], mood)
             rejected_text = target_line(persona_id, persona_name, rejected["reply"], mood)
             rec = {
-                "prompt": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": f"{CHAT_HEADER}\n{g['context']}"},
-                ],
+                "prompt": pref_prompt(g["context"]),
                 "chosen": [{"role": "assistant", "content": chosen}],
                 "rejected": [{"role": "assistant", "content": rejected_text}],
             }

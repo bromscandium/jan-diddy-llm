@@ -1,35 +1,15 @@
-import os
+from training._common import finish, load_peft_model, run_trainer
 
-from unsloth import FastLanguageModel
 from datasets import load_dataset
 from trl import KTOConfig, KTOTrainer
 
 from shared.configs import training as cfg
-from shared.logger import logger
 
 
 def train(*, resume: str = "", merge: bool = True) -> None:
     output_dir = cfg.kto_output
 
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=cfg.preference_base,
-        max_seq_length=cfg.TRAIN_MAX_SEQ,
-        load_in_4bit=True,
-        dtype=None,
-    )
-    model = FastLanguageModel.get_peft_model(
-        model,
-        r=cfg.TRAIN_LORA_R,
-        lora_alpha=cfg.TRAIN_LORA_R,
-        lora_dropout=0,
-        bias="none",
-        target_modules=[
-            "q_proj", "k_proj", "v_proj", "o_proj",
-            "gate_proj", "up_proj", "down_proj",
-        ],
-        use_gradient_checkpointing="unsloth",
-        random_state=3407,
-    )
+    model, tokenizer = load_peft_model(cfg.preference_base)
 
     dataset = load_dataset("json", data_files=cfg.KTO_FILE, split="train")
 
@@ -57,18 +37,5 @@ def train(*, resume: str = "", merge: bool = True) -> None:
             report_to="none",
         ),
     )
-    if resume in ("1", "true", "auto"):
-        trainer.train(resume_from_checkpoint=True)
-    elif resume:
-        trainer.train(resume_from_checkpoint=resume)
-    else:
-        trainer.train()
-
-    model.save_pretrained(os.path.join(output_dir, "lora"))
-    tokenizer.save_pretrained(os.path.join(output_dir, "lora"))
-
-    merged_dir = os.path.join(output_dir, "gguf")
-    if merge:
-        model.save_pretrained_merged(merged_dir, tokenizer, save_method="merged_16bit")
-        logger.info(f"Merged 16-bit model saved to {merged_dir}")
-        logger.info(f"Now run: training/scripts/export_gguf.sh (point it at {output_dir})")
+    run_trainer(trainer, resume)
+    finish(model, tokenizer, output_dir, merge)

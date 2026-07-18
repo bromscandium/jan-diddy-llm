@@ -3,7 +3,7 @@ import re
 from functools import cache, lru_cache
 from pathlib import Path
 
-_PATH = Path(__file__).with_name("lexicon.json")
+_PATH = Path(__file__).parent / "data" / "lexicon.json"
 
 
 @lru_cache(maxsize=1)

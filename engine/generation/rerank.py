@@ -7,6 +7,7 @@ from engine.retrieval.embed import embed
 from engine.utils.text import _EMOJI_ONE
 from shared.configs import serving as settings
 from shared.logger import logger
+from shared.vectors import cosine
 
 _HASHTAG = re.compile(r"#\S+")
 _URL = re.compile(r"https?://\S+")
@@ -14,24 +15,13 @@ _URL = re.compile(r"https?://\S+")
 FEATURES = ["good_sim", "bad_sim", "query_sim", "len", "emoji", "uniq", "url", "hashtag"]
 
 
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if na == 0 or nb == 0:
-        return 0.0
-    return dot / (na * nb)
-
-
 def features(reply: str, reply_vec: list[float] | None, query_vec: list[float] | None, centroids: dict) -> list[float]:
     words = reply.split()
     uniq = len(set(words)) / len(words) if words else 0.0
-    good_c = centroids.get("good_centroid")
-    bad_c = centroids.get("bad_centroid")
     return [
-        _cosine(reply_vec, good_c) if reply_vec and good_c else 0.0,
-        _cosine(reply_vec, bad_c) if reply_vec and bad_c else 0.0,
-        _cosine(reply_vec, query_vec) if reply_vec and query_vec else 0.0,
+        cosine(reply_vec, centroids.get("good_centroid")),
+        cosine(reply_vec, centroids.get("bad_centroid")),
+        cosine(reply_vec, query_vec),
         float(len(reply)),
         float(len(_EMOJI_ONE.findall(reply))),
         uniq,
@@ -88,6 +78,10 @@ def _cleanliness(text: str) -> float:
     return penalty
 
 
+def _heuristic_score(reply: str, reply_vec: list[float] | None, query_vec: list[float] | None) -> float:
+    return _length_bonus(reply) + _cleanliness(reply) + settings.RERANK_SIM_WEIGHT * cosine(query_vec, reply_vec)
+
+
 async def pick_best(candidates: list[str], query: str) -> str:
     usable = [c for c in candidates if c.strip()]
     if not usable:
@@ -97,41 +91,22 @@ async def pick_best(candidates: list[str], query: str) -> str:
 
     model = _load_model()
     qv = await embed(query, timeout=30.0) if query else None
+    cvs = [await embed(c, timeout=30.0) for c in usable] if (model or qv) else [None] * len(usable)
 
     if model:
-        scored_m: list[tuple[float, list[float], str]] = []
-        for c in usable:
-            cv = await embed(c, timeout=30.0)
-            feats = features(c, cv, qv, model)
-            scored_m.append((_predict(feats, model), feats, c))
-        scored_m.sort(key=lambda x: x[0], reverse=True)
-        logger.debug(
-            "rerank (learned):\n"
-            + "\n".join(
-                f"  {'→' if i == 0 else ' '} p={p:.3f} "
-                + " ".join(f"{k}{v:+.2f}" for k, v in zip(FEATURES, feats, strict=False))
-                + f" {c!r}"
-                for i, (p, feats, c) in enumerate(scored_m)
-            )
-        )
-        return scored_m[0][2]
+        def score(c: str, cv: list[float] | None) -> float:
+            return _predict(features(c, cv, qv, model), model)
+    else:
+        def score(c: str, cv: list[float] | None) -> float:
+            return _heuristic_score(c, cv, qv)
 
-    scored: list[tuple[float, float, float, float, str]] = []
-    for c in usable:
-        lb = _length_bonus(c)
-        cl = _cleanliness(c)
-        sim = 0.0
-        if qv:
-            cv = await embed(c, timeout=30.0)
-            if cv:
-                sim = settings.RERANK_SIM_WEIGHT * _cosine(qv, cv)
-        scored.append((lb + cl + sim, lb, cl, sim, c))
-    scored.sort(key=lambda x: x[0], reverse=True)
-    logger.debug(
-        "rerank:\n"
-        + "\n".join(
-            f"  {'→' if i == 0 else ' '} {tot:+.3f} (len{lb:+.2f} clean{cl:+.2f} sim{sim:+.2f}) {c!r}"
-            for i, (tot, lb, cl, sim, c) in enumerate(scored)
-        )
+    scored = sorted(
+        ((score(c, cv), c) for c, cv in zip(usable, cvs, strict=False)),
+        key=lambda x: x[0],
+        reverse=True,
     )
-    return scored[0][4]
+    logger.debug(
+        f"rerank ({'learned' if model else 'heuristic'}):\n"
+        + "\n".join(f"  {'→' if i == 0 else ' '} {s:+.3f} {c!r}" for i, (s, c) in enumerate(scored))
+    )
+    return scored[0][1]

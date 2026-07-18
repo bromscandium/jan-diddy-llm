@@ -1,18 +1,10 @@
 #!/bin/bash
-# Convert a merged 16-bit HF model (produced by train_qlora.py) into a quantized
-# GGUF for the engine (Ollama). Done as a SEPARATE step from training on purpose:
-# unsloth's in-process GGUF export OOM-kills on low-RAM machines during the bf16
-# conversion. llama.cpp's converter loads tensors lazily, so it survives here.
-#
-# Usage:  training/scripts/export_gguf.sh [SRC_DIR] [QUANT]
-#   SRC_DIR  merged 16-bit HF model dir   (default: training/outputs/gguf)
-#   QUANT    llama-quantize type          (default: q4_k_m)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
 
-SRC="${1:-training/outputs/gguf}"
+SRC="${1:-training/outputs_${TRAIN_VERSION:-v5}/gguf}"
 QUANT="${2:-q4_k_m}"
 LC="$HOME/.unsloth/llama.cpp"
 PY="training/.venv/bin/python"
@@ -20,7 +12,7 @@ PY="training/.venv/bin/python"
 F16="$SRC/model-f16.gguf"
 OUT="$SRC/model-$QUANT.gguf"
 
-[ -d "$SRC" ] || { echo "ERROR: source dir not found: $SRC (run train_qlora.py first)"; exit 1; }
+[ -d "$SRC" ] || { echo "ERROR: source dir not found: $SRC"; exit 1; }
 [ -x "$LC/llama-quantize" ] || { echo "ERROR: llama.cpp not found at $LC (run training once so unsloth installs it)"; exit 1; }
 
 echo "[1/2] HF -> f16 GGUF ..."

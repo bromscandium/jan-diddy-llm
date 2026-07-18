@@ -40,3 +40,10 @@ QLoRA r=16 on `q/k/v/o + gate/up/down`, `RESPONSES_ONLY=1`, `PACKING=0` (unsloth
 - Even unsloth `text_only=True` + `offload_embedding=True` + `device_map={"":0}` loads at **7.30 GB** → the training step OOMs at fused cross-entropy.
 - `Gemma4ClippableLinear` also breaks raw peft (unsloth required for any Gemma-4 LoRA).
 - **Verdict:** train on gemma-3-4b locally, or rent a ≥24 GB cloud GPU for E4B. GGUF caveat: llama.cpp E2B/E4B GGUF currently drops PLE from the forward pass (upstream bug) → degraded output; dense 12B GGUF is clean.
+
+## Switching the served model (when testing)
+Edit the engine env (`.env` / `.env.dev`), then restart the engine. Both formats are train/serve-coupled — flip only with the matching model.
+- **Stock Gemma-4 (current):** `OLLAMA_MODEL=gemma4:12b` (or `gemma4:e4b`) · `PERSONA_FORMAT=flat` · `OLLAMA_THINK=false` (required — else thinking eats the token budget → empty replies) · optionally `RAG_ENABLED=true` once the example corpus is seeded (`python -m parsing.rag.seed`).
+- **Fine-tuned `jan-diddy-v5`:** `OLLAMA_MODEL=jan-diddy-v5` · `PERSONA_FORMAT=tagged` · leave `OLLAMA_THINK` unset/empty (gemma-3 has no thinking mode).
+- Back up the env before a flip: `cp .env.dev .env.dev.bak.<label>` (e.g. `.preGemma4`), so a revert is one `cp` away.
+- Speed reference (this box): e4b ~52 tok/s (100% GPU), 12b ~6 tok/s (35% CPU offload), v5 fast (100% GPU). See the serving-footprints table above.

@@ -18,6 +18,24 @@ def _norm(s: str) -> str:
     return _NORM.sub("", (s or "").lower())
 
 
+def _parse_mentions(text: object, handles: set[str], aliases: dict[int, set[str]]) -> None:
+    if not isinstance(text, list):
+        return
+    for part in text:
+        if not isinstance(part, dict):
+            continue
+        ptype = part.get("type")
+        if ptype == "mention":
+            handle = str(part.get("text", "")).lstrip("@")
+            if handle:
+                handles.add(handle)
+        elif ptype in ("mention_name", "text_mention"):
+            uid2 = part.get("user_id")
+            txt = part.get("text")
+            if uid2 is not None and txt and str(uid2).isdigit():
+                aliases[int(uid2)].add(_norm(str(txt)))
+
+
 def _scan(result_json: Path, id_display, aliases, handles) -> None:
     with open(result_json, "rb") as f:
         for msg in tqdm(ijson.items(f, "messages.item"), unit=" msg"):
@@ -27,22 +45,7 @@ def _scan(result_json: Path, id_display, aliases, handles) -> None:
                 uid = int(fid[4:])
                 id_display[uid][str(frm)] += 1
                 aliases[uid].add(_norm(str(frm)))
-            text = msg.get("text")
-            if not isinstance(text, list):
-                continue
-            for part in text:
-                if not isinstance(part, dict):
-                    continue
-                ptype = part.get("type")
-                if ptype == "mention":
-                    handle = str(part.get("text", "")).lstrip("@")
-                    if handle:
-                        handles.add(handle)
-                elif ptype in ("mention_name", "text_mention"):
-                    uid2 = part.get("user_id")
-                    txt = part.get("text")
-                    if uid2 is not None and txt and str(uid2).isdigit():
-                        aliases[int(uid2)].add(_norm(str(txt)))
+            _parse_mentions(msg.get("text"), handles, aliases)
 
 
 def build() -> None:

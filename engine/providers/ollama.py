@@ -1,32 +1,26 @@
 from engine.providers import client
 from engine.providers.base import Provider
-from engine.utils.text import postprocess, trim_partial_word
+from engine.schemas import GenParams
+from engine.utils.text import trim_partial_word
 from shared.configs import serving as settings
 from shared.logger import logger
 
 
 class OllamaProvider(Provider):
-    async def generate(
-        self,
-        prompt: str,
-        temperature: float | None = None,
-        seed: int | None = None,
-        prime: str | None = None,
-        clean: bool = True,
-    ) -> str:
+    async def _generate(self, prompt: str, params: GenParams) -> str:
         options = {
-            "temperature": settings.TEMPERATURE if temperature is None else temperature,
-            "num_predict": settings.MAX_REPLY_TOKENS,
-            "top_p": settings.TOP_P,
-            "top_k": settings.TOP_K,
-            "repeat_penalty": settings.REPEAT_PENALTY,
-            "stop": ["<end_of_turn>", "<start_of_turn>"],
+            "temperature": params.temperature,
+            "num_predict": params.num_predict,
+            "top_p": params.top_p,
+            "top_k": params.top_k,
+            "repeat_penalty": params.repeat_penalty,
+            "stop": params.stop,
         }
-        if seed is not None:
-            options["seed"] = seed
-        if prime:
-            raw_prompt = f"<start_of_turn>user\n{prompt}<end_of_turn>\n<start_of_turn>model\n{prime}"
-            if seed in (None, 0):
+        if params.seed is not None:
+            options["seed"] = params.seed
+        if params.prime:
+            raw_prompt = f"<start_of_turn>user\n{prompt}<end_of_turn>\n<start_of_turn>model\n{params.prime}"
+            if params.seed in (None, 0):
                 logger.debug(f"→ {settings.OLLAMA_MODEL} t={options['temperature']} prompt:\n{raw_prompt}")
             data = await client.generate(
                 settings.OLLAMA_MODEL,
@@ -48,5 +42,5 @@ class OllamaProvider(Provider):
                 think=settings.OLLAMA_THINK,
             )
             content = data.get("message", {}).get("content", "")
-        logger.debug(f"← raw{f' seed={seed}' if seed is not None else ''}: {content!r}")
-        return postprocess(content) if clean else content.strip()
+        logger.debug(f"← raw{f' seed={params.seed}' if params.seed is not None else ''}: {content!r}")
+        return content

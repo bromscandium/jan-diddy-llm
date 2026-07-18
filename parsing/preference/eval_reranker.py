@@ -6,6 +6,7 @@ from engine.generation.rerank import _cleanliness, _length_bonus, _predict, feat
 from engine.retrieval.embed import embed
 from shared.configs import serving
 from shared.logger import logger
+from shared.vectors import cosine
 
 GRADES = "datasets/labeled/grades.jsonl"
 MODEL_FILE = serving.RERANK_MODEL_FILE
@@ -35,18 +36,8 @@ def _load_sets() -> list[dict]:
 def _heuristic_scores(cands: list[str], qv, cvs) -> list[float]:
     out = []
     for c, cv in zip(cands, cvs, strict=False):
-        sim = serving.RERANK_SIM_WEIGHT * _cos(qv, cv) if (qv and cv) else 0.0
-        out.append(_length_bonus(c) + _cleanliness(c) + sim)
+        out.append(_length_bonus(c) + _cleanliness(c) + serving.RERANK_SIM_WEIGHT * cosine(qv, cv))
     return out
-
-
-def _cos(a, b) -> float:
-    if not a or not b:
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
-    na = sum(x * x for x in a) ** 0.5
-    nb = sum(y * y for y in b) ** 0.5
-    return dot / (na * nb) if na and nb else 0.0
 
 
 async def main() -> None:

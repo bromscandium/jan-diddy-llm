@@ -1,6 +1,6 @@
 import io
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from shared.configs import serving as settings
 
@@ -22,7 +22,7 @@ def sanitize(raw: bytes) -> bytes | None:
         im = im.convert("RGB")
         im.thumbnail((settings.VISION_MAX_PX, settings.VISION_MAX_PX))
         out = io.BytesIO()
-        im.save(out, "PNG")
+        im.save(out, "JPEG", quality=85)
         return out.getvalue()
-    except Exception:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
         return None

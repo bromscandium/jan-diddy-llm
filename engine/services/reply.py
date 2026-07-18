@@ -2,7 +2,7 @@ import hashlib
 import json
 import os
 
-from engine.generation.prompt import _transcript, build_greeting_prompt, build_prompt, build_rewrite_prompt
+from engine.generation.prompt import _transcript, build_greeting_prompt, build_prompt, build_rewrite_prompt, render_flat
 from engine.generation.rerank import pick_best
 from engine.generation.tuning import pick_temperature
 from engine.providers import get_provider
@@ -26,14 +26,12 @@ def _capture(prompt: str, query: str, candidates: list[str], picked: str) -> Non
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except Exception as exc:
+    except OSError as exc:
         logger.warning(f"rerank capture failed: {exc!r}")
 
 
 def _rag_query(messages: list[ChatMessage]) -> str:
-    if persona.PERSONA_FORMAT == "tagged":
-        return _transcript(messages)
-    return "\n".join(f"{m.username}: {m.text}" for m in messages)
+    return _transcript(messages) if persona.PERSONA_FORMAT == "tagged" else render_flat(messages)
 
 
 def _prime(messages: list[ChatMessage]) -> str | None:

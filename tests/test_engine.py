@@ -28,7 +28,7 @@ def test_generate_reply(monkeypatch):
 
     monkeypatch.setattr("engine.services.reply.get_provider", lambda: FakeProvider())
     monkeypatch.setattr("engine.services.reply.settings.NUM_CANDIDATES", 1)
-    monkeypatch.setattr("engine.routes.settings.ENGINE_SECRET", "")
+    monkeypatch.setattr("engine.utils.security.settings.ENGINE_SECRET", "")
     resp = client.post("/v1/text", json={"messages": [{"username": "a", "text": "шо як"}]})
     assert resp.status_code == 200
     assert resp.json()["reply"] == "норм"

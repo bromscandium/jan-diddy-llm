@@ -6,7 +6,6 @@ _HAS_ALNUM = re.compile(r"[^\W_]", re.UNICODE)
 _GIBBERISH = re.compile(r"\S{25,}")
 _MAX_LINES = 2
 _MAX_CHARS = 220
-_MAX_EMOJI_RUN = 2
 
 _EMOJI_BASE = (
     "\U0001f300-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff"
@@ -15,16 +14,64 @@ _EMOJI_BASE = (
 _EMOJI_MOD = "️\U0001f3fb-\U0001f3ff⃣"
 _EMOJI_UNIT = rf"[{_EMOJI_BASE}][{_EMOJI_MOD}]*(?:‍[{_EMOJI_BASE}][{_EMOJI_MOD}]*)*"
 _EMOJI_ONE = re.compile(_EMOJI_UNIT)
-_EMOJI_RUN = re.compile(rf"(?:\s*{_EMOJI_UNIT}){{{_MAX_EMOJI_RUN + 1},}}")
 
 
-def _trim_emoji(text: str) -> str:
+def _strip_speaker_line(text: str) -> str:
+    m = _SPEAKER_LINE.search(text)
+    return text[: m.start()] if m else text
+
+
+def _cut_gibberish(text: str) -> str:
+    m = _GIBBERISH.search(text)
+    return text[: m.start()] if m else text
+
+
+def _strip_mentions(text: str) -> str:
+    return _MENTION.sub("", text)
+
+
+def _dedupe_chars(text: str) -> str:
+    text = re.sub(r"(..)\1{3,}", r"\1\1", text)
+    return re.sub(r"(.)\1{4,}", r"\1\1\1", text)
+
+
+def _one_emoji(text: str) -> str:
+    seen = False
+
     def repl(m: re.Match) -> str:
-        run = m.group()
-        lead = " " if run[:1].isspace() else ""
-        return lead + "".join(_EMOJI_ONE.findall(run)[:_MAX_EMOJI_RUN])
+        nonlocal seen
+        if seen:
+            return ""
+        seen = True
+        return m.group()
 
-    return _EMOJI_RUN.sub(repl, text)
+    return _EMOJI_ONE.sub(repl, text)
+
+
+def _fix_punct(text: str) -> str:
+    return re.sub(r"\s+([,.!?;:])", r"\1", text)
+
+
+def _clean_lines(text: str) -> str:
+    lines = [re.sub(r"^[\s,;:—-]+", "", ln).strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if ln][:_MAX_LINES]
+    return "\n".join(lines)
+
+
+def _collapse_spaces(text: str) -> str:
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
+_STEPS = [
+    _strip_speaker_line,
+    _cut_gibberish,
+    _strip_mentions,
+    _dedupe_chars,
+    _one_emoji,
+    _fix_punct,
+    _clean_lines,
+    _collapse_spaces,
+]
 
 
 def trim_partial_word(text: str) -> str:
@@ -46,21 +93,8 @@ def _cap_length(text: str) -> str:
 
 
 def postprocess(text: str) -> str:
-    match = _SPEAKER_LINE.search(text)
-    if match:
-        text = text[: match.start()]
-    gib = _GIBBERISH.search(text)
-    if gib:
-        text = text[: gib.start()]
-    text = _MENTION.sub("", text)
-    text = re.sub(r"(..)\1{3,}", r"\1\1", text)
-    text = re.sub(r"(.)\1{4,}", r"\1\1\1", text)
-    text = _trim_emoji(text)
-    text = re.sub(r"\s+([,.!?;:])", r"\1", text)
-    lines = [re.sub(r"^[\s,;:—-]+", "", ln).strip() for ln in text.splitlines()]
-    lines = [ln for ln in lines if ln][:_MAX_LINES]
-    text = "\n".join(lines)
-    text = re.sub(r"[ \t]{2,}", " ", text).strip()
+    for step in _STEPS:
+        text = step(text)
     if not _HAS_ALNUM.search(text):
         return ""
     return _cap_length(text)

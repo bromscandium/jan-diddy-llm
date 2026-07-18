@@ -56,63 +56,66 @@ def hparams(s: Snapshot) -> str | None:
 
 
 def progress(s: Snapshot) -> str | None:
-    if s.pct is None:
+    p = s.progress
+    if p.pct is None:
         return f"{YELLOW}no training steps yet (loading / tokenizing){RST}"
-    rate = f"{s.rate:.2f}s/it" if s.rate else "?"
-    clock = f"{DIM}→ {s.eta_clock}{RST}   " if s.eta_clock else ""
+    rate = f"{p.rate:.2f}s/it" if p.rate else "?"
+    clock = f"{DIM}→ {p.eta_clock}{RST}   " if p.eta_clock else ""
     return (
-        f"{DIM}progress{RST}  {_bar(s.pct)}  {BOLD}{s.pct:.0f}%{RST}  {CYAN}{s.step}{RST}/{s.total}\n"
-        f"{DIM}elapsed {RST}{s.elapsed:<12}{DIM}eta {RST}{s.eta:<11}{clock}{DIM}{rate}{RST}"
+        f"{DIM}progress{RST}  {_bar(p.pct)}  {BOLD}{p.pct:.0f}%{RST}  {CYAN}{p.step}{RST}/{p.total}\n"
+        f"{DIM}elapsed {RST}{p.elapsed:<12}{DIM}eta {RST}{p.eta:<11}{clock}{DIM}{rate}{RST}"
     )
 
 
 def loss(s: Snapshot) -> str | None:
-    if not s.losses:
+    lo = s.loss
+    if not lo.losses:
         return None
-    cur, first = s.losses[-1], s.losses[0]
+    cur, first = lo.losses[-1], lo.losses[0]
     delta = cur - first
     arrow = f"{GREEN}▼{RST}" if delta < 0 else f"{RED}▲{RST}"
-    spark = _spark(s.losses[-30:])
+    spark = _spark(lo.losses[-30:])
     out = f"{DIM}loss    {RST}{BOLD}{cur:.3f}{RST}  {arrow} {DIM}from {first:.3f} (Δ{delta:+.3f}){RST}"
     if spark:
-        out += f"\n{DIM}trend   {RST}{CYAN}{spark}{RST}  {DIM}best {s.best_loss:.3f} @ step {s.best_step}{RST}"
+        out += f"\n{DIM}trend   {RST}{CYAN}{spark}{RST}  {DIM}best {lo.best_loss:.3f} @ step {lo.best_step}{RST}"
     return out
 
 
 def optim(s: Snapshot) -> str | None:
-    if s.lr is None:
+    o = s.optim
+    if o.lr is None:
         return None
-    return f"{DIM}lr {RST}{_fmt_lr(s.lr):<11}{DIM}grad {RST}{str(s.grad):<9}{DIM}epoch {RST}{s.epoch:.2f}"
+    return f"{DIM}lr {RST}{_fmt_lr(o.lr):<11}{DIM}grad {RST}{str(o.grad):<9}{DIM}epoch {RST}{o.epoch:.2f}"
 
 
 def throughput(s: Snapshot) -> str | None:
-    if not s.rate or not s.hparams:
+    if not s.progress.rate or not s.hparams:
         return None
     eff = s.hparams["eff_batch"]
-    sps = eff / s.rate
+    sps = eff / s.progress.rate
     tps = sps * s.hparams["seq"]
     return f"{DIM}speed   {RST}{sps:.2f} samp/s · {DIM}~{tps / 1000:.1f}k tok/s{RST}"
 
 
 def gpu(s: Snapshot) -> str | None:
-    if not s.vram:
+    if not s.gpu.vram:
         return None
-    used, total = s.vram
+    used, total = s.gpu.vram
     pct = 100 * used / total
     col = RED if pct > 95 else YELLOW if pct > 85 else GREEN
     line = f"{DIM}gpu     {RST}{col}{used}{RST}/{total} MiB {DIM}({pct:.0f}%){RST}"
-    if s.gpu_util is not None:
-        line += f"  {DIM}util {RST}{s.gpu_util}%  {DIM}{s.gpu_temp}°C  {s.gpu_power:.0f}W{RST}"
+    if s.gpu.util is not None:
+        line += f"  {DIM}util {RST}{s.gpu.util}%  {DIM}{s.gpu.temp}°C  {s.gpu.power:.0f}W{RST}"
     return line
 
 
 def checkpoints(s: Snapshot) -> str | None:
-    line = f"{DIM}ckpt    {RST}{s.n_ckpt} saved · latest step {s.last_ckpt} · {DIM}{_human_bytes(s.ckpt_bytes)}{RST}"
+    line = f"{DIM}ckpt    {RST}{s.ckpt.n} saved · latest step {s.ckpt.last} · {DIM}{_human_bytes(s.ckpt.bytes)}{RST}"
     extra = []
-    if s.next_save is not None:
-        extra.append(f"next save in {s.next_save}")
-    if s.disk_free is not None:
-        extra.append(f"disk free {_human_bytes(s.disk_free)}")
+    if s.progress.next_save is not None:
+        extra.append(f"next save in {s.progress.next_save}")
+    if s.ckpt.disk_free is not None:
+        extra.append(f"disk free {_human_bytes(s.ckpt.disk_free)}")
     if extra:
         line += f"\n{DIM}        {' · '.join(extra)}{RST}"
     return line
@@ -120,9 +123,9 @@ def checkpoints(s: Snapshot) -> str | None:
 
 def health(s: Snapshot) -> str | None:
     parts = []
-    if s.stall_sec is not None and s.pid and s.stall_sec > 120:
-        parts.append(f"{RED}⚠ log stale {s.stall_sec:.0f}s — training may be stuck{RST}")
-    for w in s.warnings:
+    if s.health.stall_sec is not None and s.pid and s.health.stall_sec > 120:
+        parts.append(f"{RED}⚠ log stale {s.health.stall_sec:.0f}s — training may be stuck{RST}")
+    for w in s.health.warnings:
         low = w.lower()
         col = GREEN if "removed" in low else RED
         parts.append(f"{col}⚠ {w[:100]}{RST}")

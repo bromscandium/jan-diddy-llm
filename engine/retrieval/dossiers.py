@@ -1,3 +1,5 @@
+import asyncpg
+
 from engine.retrieval.db import connect
 from shared.configs import serving as settings
 from shared.logger import logger
@@ -5,6 +7,7 @@ from shared.logger import logger
 
 async def fetch_dossiers(user_ids: list[int]) -> dict[int, str]:
     if not user_ids or not settings.DATABASE_URL:
+        logger.debug("no user_ids / no DB")
         return {}
     try:
         async with connect() as conn:
@@ -13,6 +16,6 @@ async def fetch_dossiers(user_ids: list[int]) -> dict[int, str]:
                 user_ids,
             )
             return {r["user_id"]: r["notes"] for r in rows}
-    except Exception as exc:
+    except (asyncpg.PostgresError, OSError) as exc:
         logger.warning(f"dossier batch fetch failed: {exc!r}")
         return {}

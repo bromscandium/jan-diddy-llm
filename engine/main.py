@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
 
+import asyncpg
 from fastapi import FastAPI
 
 from engine.providers import client
-from engine.routes import router
+from engine.retrieval.db import close_pool, connect, init_pool
+from engine.retrieval.embed import backfill
+from engine.routes import routers
 from shared.configs import persona
 from shared.configs import serving as settings
 from shared.logger import logger
@@ -22,8 +25,6 @@ async def _check_ollama() -> str:
 async def _check_db() -> str:
     if not settings.DATABASE_URL:
         return "no DATABASE_URL (RAG/dossier off)"
-    import asyncpg
-
     try:
         conn = await asyncpg.connect(settings.DATABASE_URL, timeout=5)
         await conn.close()
@@ -45,8 +46,17 @@ async def lifespan(app: FastAPI):
         f"startup | format={persona.PERSONA_FORMAT} rag={'on' if settings.RAG_ENABLED else 'off'} "
         f"candidates={settings.NUM_CANDIDATES} max_tokens={settings.MAX_REPLY_TOKENS} ctx={settings.CONTEXT_MESSAGES}"
     )
+    if settings.DATABASE_URL:
+        await init_pool()
+        try:
+            async with connect() as conn:
+                await backfill(conn)
+        except (asyncpg.PostgresError, OSError) as exc:
+            logger.warning(f"startup backfill skipped: {exc!r}")
     yield
+    await close_pool()
 
 
 app = FastAPI(title="jan-diddy Persona Engine", lifespan=lifespan)
-app.include_router(router)
+for _router in routers:
+    app.include_router(_router)

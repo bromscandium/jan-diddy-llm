@@ -45,7 +45,7 @@ def _label_one(query: str, cands: list[str], picked: str) -> set[int] | str | No
         tag = f" {_DIM}(picked){_RST}" if c == picked else ""
         sys.stdout.write(f"  {i + 1}. {c}{tag}\n")
     good: set[int] = set()
-    for i, c in enumerate(cands):
+    for i in range(len(cands)):
         while True:
             res = _select(f"[{i + 1}] good / bad?", ["good", "bad"])
             if res == "__cancel__":

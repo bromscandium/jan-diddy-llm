@@ -10,6 +10,10 @@ from shared.configs import dataset as settings
 from shared.logger import logger
 
 
+def _is_topic_created(msg: dict) -> bool:
+    return msg.get("type") == "service" and msg.get("action") == "topic_created"
+
+
 def _scan_graph(result_json: Path) -> tuple[dict[int, str], dict[int, int]]:
     roots: dict[int, str] = {}
     reply_map: dict[int, int] = {}
@@ -22,7 +26,7 @@ def _scan_graph(result_json: Path) -> tuple[dict[int, str], dict[int, int]]:
             rt = msg.get("reply_to_message_id")
             if rt is not None:
                 reply_map[mid] = int(rt)
-            if msg.get("type") == "service" and msg.get("action") == "topic_created":
+            if _is_topic_created(msg):
                 roots[mid] = str(msg.get("title") or f"topic_{mid}")
     return roots, reply_map
 

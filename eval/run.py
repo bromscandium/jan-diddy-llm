@@ -1,34 +1,7 @@
 import json
-import os
-import urllib.error
-import urllib.request
 
-from shared.configs import evals, serving
+from eval._engine import call, path
 from shared.logger import logger
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URL = evals.ENGINE_URL + "/v1/text"
-
-
-def _call(case: dict) -> str:
-    payload = {
-        "messages": case["messages"],
-        "chat_id": case.get("chat_id"),
-        "mode": case.get("mode", "spontaneous"),
-        "target": case.get("target"),
-    }
-    data = json.dumps(payload).encode()
-    headers = {"content-type": "application/json"}
-    if serving.ENGINE_SECRET:
-        headers["X-Engine-Secret"] = serving.ENGINE_SECRET
-    req = urllib.request.Request(URL, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=serving.REQUEST_TIMEOUT) as resp:
-            return json.loads(resp.read()).get("reply", "")
-    except urllib.error.HTTPError as e:
-        return f"<HTTP {e.code}>"
-    except Exception as e:
-        return f"<error {e!r}>"
 
 
 def _flags(reply: str) -> str:
@@ -44,9 +17,14 @@ def _flags(reply: str) -> str:
 
 
 def main() -> None:
-    cases = json.load(open(os.path.join(ROOT, "eval", "cases.json")))
+    cases = json.load(open(path("eval", "cases.json")))
     for case in cases:
-        reply = _call(case)
+        reply = call(
+            case["messages"],
+            chat_id=case.get("chat_id"),
+            mode=case.get("mode", "spontaneous"),
+            target=case.get("target"),
+        )
         oneline = reply.replace("\n", " | ")
         logger.info(f"[{_flags(reply):<12}] {case['name']:<20} -> {oneline}")
 

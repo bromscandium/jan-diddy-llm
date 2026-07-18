@@ -1,5 +1,6 @@
 .claude
 datasets
+IGNORE_PLAN.md
 
 *.dump
 # python

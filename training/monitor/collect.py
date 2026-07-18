@@ -20,9 +20,7 @@ _WARN = re.compile(r".*(nan|out of memory|cuda error|traceback|runtimeerror|remo
 
 
 @dataclass
-class Snapshot:
-    version: str = ""
-    pid: str | None = None
+class Progress:
     step: int | None = None
     total: int | None = None
     pct: float | None = None
@@ -30,24 +28,56 @@ class Snapshot:
     eta: str | None = None
     eta_clock: str | None = None
     rate: float | None = None
+    next_save: int | None = None
+
+
+@dataclass
+class Loss:
     losses: list[float] = field(default_factory=list)
+    best_loss: float | None = None
+    best_step: int | None = None
+
+
+@dataclass
+class Optim:
     grad: str | None = None
     lr: str | None = None
     epoch: float | None = None
-    best_loss: float | None = None
-    best_step: int | None = None
+
+
+@dataclass
+class Gpu:
     vram: tuple[int, int] | None = None
-    gpu_util: int | None = None
-    gpu_temp: int | None = None
-    gpu_power: float | None = None
-    n_ckpt: int = 0
-    last_ckpt: int = 0
-    ckpt_bytes: int = 0
-    next_save: int | None = None
+    util: int | None = None
+    temp: int | None = None
+    power: float | None = None
+
+
+@dataclass
+class Ckpt:
+    n: int = 0
+    last: int = 0
+    bytes: int = 0
     disk_free: int | None = None
+
+
+@dataclass
+class Health:
     stall_sec: float | None = None
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Snapshot:
+    version: str = ""
+    pid: str | None = None
     hparams: dict = field(default_factory=dict)
+    progress: Progress = field(default_factory=Progress)
+    loss: Loss = field(default_factory=Loss)
+    optim: Optim = field(default_factory=Optim)
+    gpu: Gpu = field(default_factory=Gpu)
+    ckpt: Ckpt = field(default_factory=Ckpt)
+    health: Health = field(default_factory=Health)
 
 
 def _pid() -> str | None:
@@ -55,7 +85,8 @@ def _pid() -> str | None:
     return r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else None
 
 
-def _gpu() -> tuple[tuple[int, int], int, int, float] | None:
+def _gpu() -> Gpu:
+    g = Gpu()
     try:
         r = subprocess.run(
             ["nvidia-smi", "--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw",
@@ -63,20 +94,29 @@ def _gpu() -> tuple[tuple[int, int], int, int, float] | None:
             capture_output=True, text=True, timeout=5,
         )
         used, total, util, temp, power = (x.strip() for x in r.stdout.splitlines()[0].split(","))
-        return (int(used), int(total)), int(util), int(temp), float(power)
+        g.vram = (int(used), int(total))
+        g.util, g.temp, g.power = int(util), int(temp), float(power)
     except Exception:
-        return None
+        pass
+    return g
 
 
 def _output_dir(version: str) -> Path:
     return Path(f"{cfg.TRAIN_OUTPUT_ROOT}/outputs_{version}") if version else Path(cfg.sft_output)
 
 
-def _checkpoints(out: Path) -> tuple[int, int, int]:
+def _checkpoints(out: Path) -> Ckpt:
+    c = Ckpt()
     cps = list(out.glob("checkpoint-*")) if out.exists() else []
     steps = [int(p.name.split("-")[1]) for p in cps if p.name.split("-")[1].isdigit()]
-    size = sum(f.stat().st_size for p in cps for f in p.rglob("*") if f.is_file())
-    return len(cps), (max(steps) if steps else 0), size
+    c.n = len(cps)
+    c.last = max(steps) if steps else 0
+    c.bytes = sum(f.stat().st_size for p in cps for f in p.rglob("*") if f.is_file())
+    try:
+        c.disk_free = shutil.disk_usage(out if out.exists() else Path(".")).free
+    except OSError:
+        c.disk_free = None
+    return c
 
 
 def _eta_clock(eta: str) -> str | None:
@@ -104,52 +144,64 @@ def _hparams() -> dict:
     }
 
 
-def collect(log: Path) -> Snapshot:
-    text = log.read_text(errors="ignore")
-    m = re.search(r"_(v\d+)\.", log.name)
-    version = m.group(1) if m else ""
-    s = Snapshot(version=version, pid=_pid(), hparams=_hparams())
-
+def _progress(text: str) -> Progress:
+    p = Progress()
     tqs = list(_TQDM.finditer(text))
     if tqs:
         pct, step, total, elapsed, eta, rate = tqs[-1].groups()
-        s.pct = float(pct)
-        s.step, s.total = int(step), int(total)
-        s.elapsed, s.eta = elapsed.strip(), eta.strip()
-        s.eta_clock = _eta_clock(eta)
-        s.rate = float(rate) if rate else None
-        s.next_save = SAVE_STEPS - (s.step % SAVE_STEPS) if s.step else None
+        p.pct = float(pct)
+        p.step, p.total = int(step), int(total)
+        p.elapsed, p.eta = elapsed.strip(), eta.strip()
+        p.eta_clock = _eta_clock(eta)
+        p.rate = float(rate) if rate else None
+        p.next_save = SAVE_STEPS - (p.step % SAVE_STEPS) if p.step else None
+    return p
 
+
+def _metrics(text: str) -> tuple[Loss, Optim]:
+    loss, optim = Loss(), Optim()
     ms = _METRIC.findall(text)
     if ms:
-        s.losses = [float(x[0]) for x in ms]
-        _, s.grad, s.lr, epoch = ms[-1]
-        s.epoch = float(epoch)
-        s.best_loss = min(s.losses)
-        s.best_step = (s.losses.index(s.best_loss) + 1) * LOGGING_STEPS
+        loss.losses = [float(x[0]) for x in ms]
+        _, optim.grad, optim.lr, epoch = ms[-1]
+        optim.epoch = float(epoch)
+        loss.best_loss = min(loss.losses)
+        loss.best_step = (loss.losses.index(loss.best_loss) + 1) * LOGGING_STEPS
+    return loss, optim
 
-    gpu = _gpu()
-    if gpu:
-        s.vram, s.gpu_util, s.gpu_temp, s.gpu_power = gpu
 
-    out = _output_dir(version)
-    s.n_ckpt, s.last_ckpt, s.ckpt_bytes = _checkpoints(out)
-    try:
-        s.disk_free = shutil.disk_usage(out if out.exists() else Path(".")).free
-    except OSError:
-        s.disk_free = None
-
-    try:
-        s.stall_sec = datetime.now().timestamp() - log.stat().st_mtime
-    except OSError:
-        s.stall_sec = None
-
+def _warnings(text: str) -> list[str]:
     seen: set[str] = set()
+    out: list[str] = []
     for line in text.splitlines():
         if _WARN.match(line):
             key = line.strip()[:80]
             if key not in seen:
                 seen.add(key)
-                s.warnings.append(line.strip())
-    s.warnings = s.warnings[-4:]
-    return s
+                out.append(line.strip())
+    return out[-4:]
+
+
+def _stall(log: Path) -> float | None:
+    try:
+        return datetime.now().timestamp() - log.stat().st_mtime
+    except OSError:
+        return None
+
+
+def collect(log: Path) -> Snapshot:
+    text = log.read_text(errors="ignore")
+    m = re.search(r"_(v\d+)\.", log.name)
+    version = m.group(1) if m else ""
+    loss, optim = _metrics(text)
+    return Snapshot(
+        version=version,
+        pid=_pid(),
+        hparams=_hparams(),
+        progress=_progress(text),
+        loss=loss,
+        optim=optim,
+        gpu=_gpu(),
+        ckpt=_checkpoints(_output_dir(version)),
+        health=Health(stall_sec=_stall(log), warnings=_warnings(text)),
+    )

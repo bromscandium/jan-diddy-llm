@@ -1,10 +1,10 @@
 import json
 import os
 
+from eval._engine import path
 from shared.logger import logger
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATH = os.path.join(ROOT, "eval", "review.jsonl")
+PATH = path("eval", "review.jsonl")
 
 
 def _flush(rows: list[dict]) -> None:

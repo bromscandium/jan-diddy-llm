@@ -1,6 +1,8 @@
 import base64
 import binascii
 
+import httpx
+
 from engine.providers import client
 from engine.utils.image import sanitize
 from shared.configs import serving as settings
@@ -10,6 +12,7 @@ from shared.prompts import GIF_PROMPT, IMAGE_PROMPT
 
 async def _describe(image_b64: str, prompt: str) -> str | None:
     if not settings.CAPTION_ENABLED:
+        logger.debug("caption disabled")
         return None
     try:
         raw = base64.b64decode(image_b64, validate=True)
@@ -27,7 +30,7 @@ async def _describe(image_b64: str, prompt: str) -> str | None:
             options={"temperature": settings.VISION_TEMPERATURE},
         )
         return data.get("response", "").strip() or None
-    except Exception as exc:
+    except (httpx.HTTPError, OSError) as exc:
         logger.warning(f"vision failed: {exc!r}")
         return None
 

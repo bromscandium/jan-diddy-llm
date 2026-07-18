@@ -40,13 +40,17 @@ def _speaker(m: ChatMessage) -> tuple[str | None, str]:
     if settings.PERSONA_ACCOUNT_ID and m.user_id == settings.PERSONA_ACCOUNT_ID:
         return settings.PERSONA_SPEAKER_ID, settings.PERSONA_DISPLAY
     if _is_owner(m.user_id):
-        return f"user{settings.PERSONA_OWNER_ID}0", settings.PERSONA_OWNER_LABEL
+        return settings.PERSONA_OWNER_SPEAKER_ID, settings.PERSONA_OWNER_LABEL
     return (f"user{m.user_id}" if m.user_id else None), m.username
+
+
+def render_flat(messages: list[ChatMessage]) -> str:
+    return "\n".join(f"{_speaker(m)[1]}: {_sanitize(m.text)}" for m in messages)
 
 
 def _transcript(messages: list[ChatMessage]) -> str:
     if settings.PERSONA_FORMAT != "tagged":
-        return "\n".join(f"{m.username}: {_sanitize(m.text)}" for m in messages)
+        return render_flat(messages)
     anchor = max((m.ts for m in messages if m.ts), default=None)
     by_id = {m.message_id: _speaker(m)[1] for m in messages if m.message_id}
     lines: list[str] = []
@@ -63,8 +67,9 @@ def _transcript(messages: list[ChatMessage]) -> str:
 
 
 def _target_message(messages: list[ChatMessage], target: ReplyTarget) -> ChatMessage | None:
+    want = _sanitize(target.text)
     for m in reversed(messages):
-        if m.text == target.text and (target.user_id is None or m.user_id == target.user_id):
+        if _sanitize(m.text) == want and (target.user_id is None or m.user_id == target.user_id):
             return m
     return messages[-1] if messages else None
 

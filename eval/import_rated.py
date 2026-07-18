@@ -1,21 +1,19 @@
 import asyncio
 import json
-import os
 
 import asyncpg
 
+from eval._engine import path
 from shared.configs import evals, serving
 from shared.logger import logger
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 async def main() -> None:
     if not serving.DATABASE_URL:
         logger.error("DATABASE_URL not set")
         return
-    path = os.path.join(ROOT, "eval", "review.jsonl")
-    rows = [json.loads(line) for line in open(path) if line.strip()]
+    review = path("eval", "review.jsonl")
+    rows = [json.loads(line) for line in open(review) if line.strip()]
     rated = [r for r in rows if isinstance(r.get("rating"), int) and r["rating"] >= evals.EVAL_MIN_RATING]
     if not rated:
         logger.warning(f"no rows with rating>={evals.EVAL_MIN_RATING}")

@@ -1,15 +1,16 @@
+import json
 import re
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 _PREFIX = re.compile(r"^\[user[^\]]*\]\s*[^:\n]{0,40}:\s*")
 
-_DOW =["понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота", "неділя"]
+with open(Path(__file__).parent / "data" / "temporal.json", encoding="utf-8") as _f:
+    _T = json.load(_f)
 
-_MONTHS = [
-    "січень", "лютий", "березень", "квітень", "травень", "червень",
-    "липень", "серпень", "вересень", "жовтень", "листопад", "грудень",
-]
+_DOW = _T["dow"]
+_MONTHS = _T["months"]
 
 
 def speaker_label(from_id: str | None, display: str) -> str:
@@ -17,17 +18,14 @@ def speaker_label(from_id: str | None, display: str) -> str:
 
 
 def relative_time(delta_seconds: int) -> str:
-    if delta_seconds < 60:
-        return "щойно"
-    if delta_seconds < 3600:
-        return "недавно"
-    if delta_seconds < 86400:
-        return "давно"
-    return "дуже давно"
+    return next(
+        (label for t, label in _T["relative_time"]["thresholds"] if delta_seconds < t),
+        _T["relative_time"]["default"],
+    )
 
 
 def gap_marker(delta_seconds: int) -> str:
-    return "— велика пауза —"
+    return _T["gap_marker"]
 
 
 def render_line(
@@ -57,13 +55,7 @@ def strip_speaker_prefix(text: str) -> str:
 
 def time_of_day(ts: int, tz: str = "Europe/Bratislava") -> str:
     h = datetime.fromtimestamp(ts, ZoneInfo(tz)).hour
-    if 5 <= h < 11:
-        return "ранок"
-    if 11 <= h < 17:
-        return "день"
-    if 17 <= h < 23:
-        return "вечір"
-    return "ніч"
+    return next((label for t, label in _T["time_of_day"]["thresholds"] if h < t), _T["time_of_day"]["default"])
 
 
 def day_of_week(ts: int, tz: str = "Europe/Bratislava") -> str:

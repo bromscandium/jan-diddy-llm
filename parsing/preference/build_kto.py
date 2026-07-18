@@ -4,10 +4,9 @@ import os
 
 import asyncpg
 
-from parsing.preference.filters import clean_reply, is_usable
+from parsing.preference.filters import clean_reply, is_usable, pref_prompt
 from shared.configs import parsing
 from shared.logger import logger
-from shared.prompts import CHAT_HEADER, SYSTEM_PROMPT
 
 GOOD_MIN = parsing.KTO_GOOD_MIN
 BAD_MAX = parsing.KTO_BAD_MAX
@@ -18,10 +17,6 @@ _QUERY = """
     FROM llm.successful_dialogs
     WHERE (score >= $1 OR score <= $2) AND context <> '' AND reply <> ''
 """
-
-
-def _prompt(context: str) -> list[dict]:
-    return [{"role": "user", "content": f"{SYSTEM_PROMPT}\n\n{CHAT_HEADER}\n{context}"}]
 
 
 async def main() -> None:
@@ -42,7 +37,7 @@ async def main() -> None:
             good += label
             bad += not label
             rec = {
-                "prompt": _prompt(r["context"]),
+                "prompt": pref_prompt(r["context"], fold_system=True),
                 "completion": [{"role": "assistant", "content": reply}],
                 "label": bool(label),
             }

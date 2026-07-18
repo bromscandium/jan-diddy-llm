@@ -1,6 +1,7 @@
 import re
 
 from parsing.ingest.text import flatten_text, has_link_entity
+from parsing.schemas import CleanMessage, RawMsg
 from shared.configs import dataset as settings
 
 _URL_RE = re.compile(r"https?://", re.IGNORECASE)
@@ -15,7 +16,7 @@ _MEDIA_TYPES = {
 }
 
 
-def _media_placeholder(msg: dict) -> str | None:
+def _media_placeholder(msg: RawMsg) -> str | None:
     emoji = msg.get("sticker_emoji")
     if emoji is not None:
         return f"[стікер {emoji}]" if emoji else "[стікер]"
@@ -27,16 +28,27 @@ def _media_placeholder(msg: dict) -> str | None:
     return None
 
 
-def clean_message(msg: dict, topic: str) -> dict | None:
-    if msg.get("type") != "message":
-        return None
-    if msg.get("via_bot"):
-        return None
-    if msg.get("from_id") == settings.BOT_EXCLUDE_ID:
-        return None
+def _reject(msg: RawMsg) -> bool:
+    return (
+        msg.get("type") != "message"
+        or bool(msg.get("via_bot"))
+        or msg.get("from_id") == settings.BOT_EXCLUDE_ID
+        or not msg.get("from")
+    )
 
-    sender = msg.get("from")
-    if not sender:
+
+def _clean_text(raw_text: object, caption: str) -> str | None:
+    if has_link_entity(raw_text):
+        return None
+    if not caption or _URL_RE.search(caption) or caption.startswith("/"):
+        return None
+    if len(caption) < settings.MIN_MESSAGE_LEN:
+        return None
+    return caption
+
+
+def clean_message(msg: RawMsg, topic: str) -> CleanMessage | None:
+    if _reject(msg):
         return None
 
     placeholder = _media_placeholder(msg)
@@ -50,17 +62,10 @@ def clean_message(msg: dict, topic: str) -> dict | None:
             text = placeholder
         is_media = True
     else:
-        if has_link_entity(raw_text):
+        cleaned = _clean_text(raw_text, caption)
+        if cleaned is None:
             return None
-        text = caption
-        if not text:
-            return None
-        if _URL_RE.search(text):
-            return None
-        if text.startswith("/"):
-            return None
-        if len(text) < settings.MIN_MESSAGE_LEN:
-            return None
+        text = cleaned
         is_media = False
 
     mid = msg.get("id")
@@ -73,7 +78,7 @@ def clean_message(msg: dict, topic: str) -> dict | None:
     return {
         "id": int(mid) if mid is not None else None,
         "topic": topic,
-        "from": str(sender),
+        "from": str(msg["from"]),
         "from_id": msg.get("from_id"),
         "ts": ts,
         "reply_to": int(reply_to) if reply_to is not None else None,

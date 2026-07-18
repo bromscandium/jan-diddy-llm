@@ -1,19 +1,17 @@
 import argparse
 import asyncio
 import json
-import os
 
 from engine.schemas.generate import GenerateRequest
 from engine.services.reply import generate_reply
+from eval._engine import path
+from shared.configs import evals
 from shared.configs import serving as settings
 from shared.logger import logger
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_MODELS = ["jan-diddy-v3", "jan-diddy-v4", "jan-diddy-v5"]
-
 
 def _cases(limit: int) -> list[dict]:
-    cases = json.load(open(os.path.join(ROOT, "eval", "cases.json")))
+    cases = json.load(open(path("eval", "cases.json")))
     return cases[:limit]
 
 
@@ -38,7 +36,7 @@ async def _run(models: list[str], limit: int) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
+    ap.add_argument("--models", nargs="+", default=evals.EVAL_MODELS)
     ap.add_argument("--limit", type=int, default=8)
     args = ap.parse_args()
     asyncio.run(_run(args.models, args.limit))

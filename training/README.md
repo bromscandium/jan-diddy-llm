@@ -1,6 +1,6 @@
 # training/
 
-Local QLoRA fine-tune of Gemma-3-4B on the RTX 5060 (8 GB, WSL2), then preference tuning and GGUF export. Runs in the separate `training/.venv` (plain pip). Full details in `TRAIN.md`.
+Local QLoRA fine-tune of Gemma-3-4B on the RTX 5060 (8 GB, WSL2), then preference tuning and GGUF export. Runs in the separate `training/.venv` (plain pip). Full details in `../docs/TRAIN.md`.
 
 ## Layout
 - `run.py` — single entrypoint. `python -m training.run {sft|orpo|kto}` with flags `--smoke`, `--resume [ckpt]`, `--no-merge`, `--export-gguf`. Applies CUDA/HF env, then dispatches.

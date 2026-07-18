@@ -3,8 +3,9 @@
 Running jan-diddy locally (bot + engine + local DB) and the gotchas that bite. Everything runs **local** — cloud (Railway) is not touched in dev.
 
 ## One command
+From the repo root:
 ```
-cd ~/Repositories/jan-diddy-llm && ./dev.sh
+./dev.sh
 ```
 `dev.sh` (committed) brings up the whole local stack and opens a **tmux dashboard**; **Ctrl+C stops all of it**:
 1. loads **`.env.dev`** by default (`set -a; source .env.dev`) → engine picks up local DB + dev config; no cloud `.env` needed
@@ -21,15 +22,15 @@ cd ~/Repositories/jan-diddy-llm && ./dev.sh
 | bot | docker `jan_diddy_bot` | `db:5432` (compose net) |
 | Postgres | docker `jan_diddy_db` (`pgvector/pgvector:pg17`), published `5433:5432` | — |
 | Redis | docker `jan_diddy_redis` | — |
-| Ollama | host (`jan-diddy-v2` + `bge-m3`) | — |
+| Ollama | host (persona model + `bge-m3` + `moondream`) | — |
 
-Local DB mirrors the cloud (CSV-imported) — see `../.claude/.../memory/local-dev-db.md` and `DATASET.md`. `.env` = cloud, `.env.dev` = local (both gitignored).
+Local DB mirrors the cloud (CSV-imported) — see `DATASET.md`. `.env` = cloud, `.env.dev` = local (both gitignored).
 
 ## Manual start/stop
 - **Engine** (must use the poetry venv — `training/.venv` has no uvicorn):
   ```
   DATABASE_URL="postgresql://postgres:postgres@localhost:5433/bot_db" \
-  setsid /home/bromscandium/.cache/pypoetry/virtualenvs/jan-diddy-llm-iJy-EoHQ-py3.14/bin/python \
+  setsid "$(poetry env info -p)/bin/python" \
     -m uvicorn engine.main:app --host 0.0.0.0 --port 8000 > engine.out 2>&1 </dev/null &
   ```
 - **Bot** (dev stack): `docker compose --project-directory ../jan-diddy -f ../jan-diddy/docker-compose.yml -f ../jan-diddy/docker-compose.dev.yml up -d --build bot`

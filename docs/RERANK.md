@@ -101,6 +101,6 @@ produced live:
 ## Related constraint — RAG few-shot
 
 RAG (past good replies injected as few-shot) is a *different* use of `bge-m3`, and it stays OFF
-on the 4B persona: stacking exemplars in the live tagged format blurs the turn boundary and
+on the Gemma-3-4B persona: stacking exemplars in the live tagged format blurs the turn boundary and
 degenerates output (single-char "Н"), worst under jailbreak prompts. See the RAG constraint in
 `ROADMAP.md`. The reranker does not depend on RAG — it only scores already-generated candidates.

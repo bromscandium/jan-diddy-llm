@@ -7,6 +7,7 @@ class ServingSettings(BaseConfig):
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "jan-diddy"
     OLLAMA_KEEP_ALIVE: str = "0"
+    OLLAMA_THINK: bool | None = None
 
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-flash-latest"

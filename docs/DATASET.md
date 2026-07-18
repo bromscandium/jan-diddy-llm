@@ -55,7 +55,7 @@ Live chat (bot)
 
 ## Config knobs (`shared/configs/`)
 Split by domain (pydantic, `.env`-overridable via `from shared.configs import dataset, persona, parsing`):
-- **dataset**: `CONTEXT_WINDOW=10`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=18`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`, `BOT_EXCLUDE_ID=user8150451385`, `PERSONA_OVERSAMPLE=3`, `REPLY_MAX_GAP_SEC=120`. (v5: window widened for seq 1536.) **Target filter**: a message is a target only if it's a **reply** — has `reply_to` OR within `REPLY_MAX_GAP_SEC` of the previous message; isolated cold-openers after a silence are context-only.
+- **dataset**: `CONTEXT_WINDOW=10`, `REPLY_CHAIN_DEPTH=6`, `CONTEXT_BUDGET_MESSAGES=18`, `TOPIC_MIN_MESSAGES=500`, `MIN_MESSAGE_LEN=2`, `VAL_RATIO=0.02`, `BOT_EXCLUDE_ID`, `PERSONA_OVERSAMPLE=3`, `REPLY_MAX_GAP_SEC=120`. (v5: window widened for seq 1536.) **Target filter**: a message is a target only if it's a **reply** — has `reply_to` OR within `REPLY_MAX_GAP_SEC` of the previous message; isolated cold-openers after a silence are context-only.
 - **persona**: `GAP_THRESHOLD_MIN=30`, `MOOD_TOKENS=true`, `TEMPORAL_NOTE=true`, `TEMPORAL_TZ=Europe/Bratislava`, `PERSONA_SPEAKER_ID/DISPLAY` (neutral defaults in code — `user0`/`persona`; real values only in gitignored `.env`).
 - **parsing**: `OLLAMA_URL`, `EMBED_MODEL`, `DATABASE_URL`, `ORPO_*`, `KTO_*`, `JUDGE_*`, `DOSSIER_*`, `DEDUP_*`, `PPL_*`.
 

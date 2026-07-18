@@ -12,6 +12,7 @@ async def generate(
     options: dict | None = None,
     keep_alive: str | None = None,
     images: list[str] | None = None,
+    think: bool | None = None,
     timeout: float | None = None,
 ) -> dict:
     payload: dict = {"model": model, "prompt": prompt, "stream": False}
@@ -23,6 +24,8 @@ async def generate(
         payload["options"] = options
     if keep_alive is not None:
         payload["keep_alive"] = keep_alive
+    if think is not None:
+        payload["think"] = think
     async with httpx.AsyncClient(timeout=timeout or settings.REQUEST_TIMEOUT) as client:
         resp = await client.post(f"{settings.OLLAMA_URL}/api/generate", json=payload)
         resp.raise_for_status()
@@ -35,6 +38,7 @@ async def chat(
     *,
     options: dict | None = None,
     keep_alive: str | None = None,
+    think: bool | None = None,
     timeout: float | None = None,
 ) -> dict:
     payload: dict = {"model": model, "messages": messages, "stream": False}
@@ -42,6 +46,8 @@ async def chat(
         payload["options"] = options
     if keep_alive is not None:
         payload["keep_alive"] = keep_alive
+    if think is not None:
+        payload["think"] = think
     async with httpx.AsyncClient(timeout=timeout or settings.REQUEST_TIMEOUT) as client:
         resp = await client.post(f"{settings.OLLAMA_URL}/api/chat", json=payload)
         resp.raise_for_status()

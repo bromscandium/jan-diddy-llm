@@ -1,0 +1,42 @@
+# Specs
+
+Single source of truth for hardware, training runs, and serving footprints. Numbers are measured on the dev box; keep this file updated instead of scattering specs across other docs.
+
+## Hardware
+- **GPU:** NVIDIA RTX 5060 Laptop, **8 GB VRAM** (Blackwell, compute capability `12.0` / `sm_120`).
+- **Effective usable VRAM ≈ 7.4 GB** (WSL2 baseline holds ~0.5 GB).
+- **OS:** WSL2 (Linux 6.6), Windows host. The WSL ext4 lives inside a `.vhdx` on Windows `C:` — deleting inside WSL does not shrink `C:` until the vhdx is compacted (`wsl --shutdown` + `Optimize-VHD`). Watch `C:` free space during large pulls/downloads.
+- **CUDA:** toolkit 12.8, torch `2.10.0+cu128`, Triton 3.6.0, xFormers 0.0.35.
+
+## Training stack
+- Runs in a **separate `training/.venv`** (uv/pip, disposable — rebuild via `training/scripts/setup_training_venv.sh`). Not the poetry venv.
+- Pinned in `pyproject.toml [dependency-groups] training`: `unsloth==2026.7.3`, `torch==2.10.0`, `transformers==5.5.0`, `trl==0.24.0`, `bitsandbytes==0.49.2`, `peft==0.19.1`, `accelerate==1.14.0`, `datasets==4.3.0`, `xformers==0.0.35`, `triton==3.6.0`.
+- Mandatory env: `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, `HF_HUB_DISABLE_XET=1`, `HF_HUB_ENABLE_HF_TRANSFER=0` (applied by `EnvSettings.apply()`).
+
+## Fine-tune runs (QLoRA on `unsloth/gemma-3-4b-it`)
+QLoRA r=16 on `q/k/v/o + gate/up/down`, `RESPONSES_ONLY=1`, `PACKING=0` (unsloth skips packing for gemma-3 — processor-based/multimodal). ~50k samples per run.
+
+| ver | format | max_seq | batch × grad_accum | approx time | notes |
+|---|---|---|---|---|---|
+| v2 | flat (`username: text`) | 2048 | 2 × — | — | eval: usable≥3 84%, good≥4 32% |
+| v3 | tagged | 2048 | 2 × ? | ~4–7 h (resumed from ckpt-5000) | ~3.5 s/it |
+| v4 | tagged | 1024 | 4 × 2 | resumed twice (env teardowns) | loss 3.5 → 1.5 |
+| v5 | tagged (word-buckets, `↩`, single-msg) | 1536 | 2 × 4 | — | current last fine-tune |
+
+- Export: LoRA → merged 16-bit HF → GGUF `q4_k_m` via `training/scripts/export_gguf.sh` (cached llama.cpp).
+
+## Serving footprints (Ollama, text inference)
+| model | on-disk | VRAM (loaded) | GPU/CPU split | speed |
+|---|---|---|---|---|
+| `jan-diddy-v5` (fine-tuned gemma-3-4b, q4_k_m) | 2.5 GB | ~2.7 GB | 100% GPU | fast |
+| `gemma4:e4b` (stock) | 9.6 GB | 3.1 GB | 100% GPU | ~52 tok/s (~1 s/reply) |
+| `gemma4:12b` (stock, **current serving**) | 8.9 GB | 8.9 GB | 35% CPU / 65% GPU | ~6.3 tok/s (~5 s/reply) |
+- Aux models kept resident: `bge-m3` (embed/RAG, ~1.2 GB), `moondream` (vision, ~1.2 GB), `llama3.1:8b` (judge, ~4.9 GB, only when preference tuning). Keep `OLLAMA_MAX_LOADED_MODELS=2`.
+- Stock Gemma-4 needs `OLLAMA_THINK=false` (else thinking mode eats the token budget → empty replies).
+
+## Gemma-4 QLoRA investigation (2026-07-16) — NOT trainable on this 8 GB box
+- Root cause: E2B/E4B are edge-arch with **tied 262k-vocab embeddings + Per-Layer Embeddings (PLE)**, unquantized, that dominate the footprint.
+- E2B text tower alone = **6.55 GB just to load**; full multimodal load is rejected (accelerate spills 4-bit layers to CPU, bitsandbytes forbids 4-bit on CPU).
+- Even unsloth `text_only=True` + `offload_embedding=True` + `device_map={"":0}` loads at **7.30 GB** → the training step OOMs at fused cross-entropy.
+- `Gemma4ClippableLinear` also breaks raw peft (unsloth required for any Gemma-4 LoRA).
+- **Verdict:** train on gemma-3-4b locally, or rent a ≥24 GB cloud GPU for E4B. GGUF caveat: llama.cpp E2B/E4B GGUF currently drops PLE from the forward pass (upstream bug) → degraded output; dense 12B GGUF is clean.

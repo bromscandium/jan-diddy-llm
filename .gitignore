@@ -6,7 +6,8 @@ datasets
 __pycache__/
 *.py[cod]
 .venv/
-.env
+.env*
+!.env.sample
 .ruff_cache/
 .pytest_cache/
 
@@ -22,6 +23,8 @@ training/*.log
 # logs, runtime, backups
 *.log
 *.log.bak*
+*.bak
+*.bak.*
 *.pid
 
 # unsloth auto-generated patched layers (regenerated every run)
@@ -36,5 +39,4 @@ shared/identity.json
 # local dev launcher output
 engine.out
 exports/
-.env.dev
 dev.out

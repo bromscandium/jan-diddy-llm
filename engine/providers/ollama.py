@@ -29,7 +29,12 @@ class OllamaProvider(Provider):
             if seed in (None, 0):
                 logger.debug(f"→ {settings.OLLAMA_MODEL} t={options['temperature']} prompt:\n{raw_prompt}")
             data = await client.generate(
-                settings.OLLAMA_MODEL, raw_prompt, raw=True, options=options, keep_alive=settings.OLLAMA_KEEP_ALIVE
+                settings.OLLAMA_MODEL,
+                raw_prompt,
+                raw=True,
+                options=options,
+                keep_alive=settings.OLLAMA_KEEP_ALIVE,
+                think=settings.OLLAMA_THINK,
             )
             content = data.get("response", "")
             if data.get("done_reason") == "length":
@@ -40,6 +45,7 @@ class OllamaProvider(Provider):
                 [{"role": "user", "content": prompt}],
                 options=options,
                 keep_alive=settings.OLLAMA_KEEP_ALIVE,
+                think=settings.OLLAMA_THINK,
             )
             content = data.get("message", {}).get("content", "")
         logger.debug(f"← raw{f' seed={seed}' if seed is not None else ''}: {content!r}")

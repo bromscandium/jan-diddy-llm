@@ -11,7 +11,7 @@ class DatasetSettings(BaseConfig):
     CONTEXT_BUDGET_MESSAGES: int = 18
     TOPIC_MIN_MESSAGES: int = 500
     VAL_RATIO: float = 0.02
-    BOT_EXCLUDE_ID: str = "user8150451385"
+    BOT_EXCLUDE_ID: str = ""
     PERSONA_OVERSAMPLE: int = 3
     REPLY_MAX_GAP_SEC: int = 120
 

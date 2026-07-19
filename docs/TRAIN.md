@@ -44,9 +44,9 @@ Consumes preference data built per `DATASET.md` (`build_orpo.py` / `build_kto.py
 5. Eval v3 vs v2 (below). If good, later: `build_orpo` → `train_orpo` on accrued new-format flywheel data → v3-orpo.
 
 ## Eval (`eval/`)
-- `eval/from_dataset.py` samples the val split, generates via the engine → `eval/review.jsonl` for manual 1-5 rating.
-- `eval/import_rated.py` writes rating≥`MIN_RATING` rows into `successful_dialogs`.
-- `eval/run.py` + `cases.json` — fixed regression scenarios (flags: empty / multiline / @-mentions).
+- `eval/generate/from_dataset.py` samples the val split, generates via the engine → `eval/data/review.jsonl` for manual 1-5 rating.
+- `eval/rating/import_rated.py` writes rating≥`MIN_RATING` rows into `successful_dialogs`.
+- `eval/generate/run.py` + `data/cases.json` — fixed regression scenarios (flags: empty / multiline / @-mentions).
 - Compare v3 vs v2 on the same cases; watch usable≥3, good≥4, fragment rate.
 
 ## Sequencing rule

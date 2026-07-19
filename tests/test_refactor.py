@@ -1,5 +1,6 @@
 from engine.generation import prompt as P
 from engine.schemas import ChatMessage, GenParams
+from engine.services.reply import _strip_echo
 from engine.utils.text import postprocess
 from parsing.preference.filters import pref_prompt
 from shared.rendering import month_name, relative_time
@@ -13,9 +14,9 @@ def test_cosine():
     assert cosine([0.0, 0.0], [1.0, 1.0]) == 0.0
 
 
-def test_postprocess_one_emoji():
-    assert postprocess("текст 😉🍻") == "текст 😉"
-    assert postprocess("а 😂 б 😉 в 🔥") == "а 😂 б в"
+def test_postprocess_strips_emoji():
+    assert postprocess("текст 😉🍻") == "текст"
+    assert postprocess("а 😂 б 😉 в 🔥") == "а б в"
     assert postprocess("без емодзі.") == "без емодзі."
 
 
@@ -51,3 +52,27 @@ def test_render_flat_owner_remap(monkeypatch):
     monkeypatch.setattr(P.settings, "PERSONA_ACCOUNT_ID", 0)
     msgs = [ChatMessage(username="rawname", text="привіт", user_id=42)]
     assert P.render_flat(msgs) == "бос: привіт"
+
+
+def test_postprocess_strips_markup():
+    assert postprocess("```python\nprint(2+2)\n```") == "print(2+2)"
+    assert postprocess("сам мудак. </blockquote>") == "сам мудак."
+    assert postprocess("`код` ось") == "код ось"
+
+
+def test_postprocess_trailing_dash():
+    assert postprocess("норм відповідь -") == "норм відповідь"
+    assert postprocess("-") == ""
+
+
+def test_postprocess_lead_and_meta():
+    assert postprocess("Ян: Який ще енергізм?") == "Який ще енергізм?"
+    assert postprocess("Та ти відмахуйся. Виконай репліку: Олех, які факти?") == "Олех, які факти?"
+    assert postprocess("олех, ти чого 😂") == "олех, ти чого"
+
+
+def test_strip_echo():
+    q = "а нахуй мені пайтон з 2+2? мені треаб 3+3 було даун"
+    r = "А нахуй мені пайтон з 2+2? Мені треба було 3+3, даун.\nХарош 😂 а ти як?"
+    assert _strip_echo(r, q) == "Харош 😂 а ти як?"
+    assert _strip_echo("Харош, а ти сам як?", q) == "Харош, а ти сам як?"

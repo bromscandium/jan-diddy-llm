@@ -20,6 +20,9 @@ class ServingSettings(BaseConfig):
     RAG_BACKFILL: int = 5
     EMBED_MODEL: str = "bge-m3"
 
+    MEMORY_ENABLED: bool = False
+    MEMORY_DAYS: int = 3
+
     MAX_CONTEXT_MESSAGES: int = 100
     CONTEXT_MESSAGES: int = 14
     MAX_REPLY_TOKENS: int = 40

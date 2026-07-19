@@ -9,6 +9,8 @@ from shared.prompts import (
     DOSSIER_LINE,
     EXAMPLES_HEADER,
     GREETING,
+    MEMORY_HEADER,
+    MEMORY_LINE,
     OPT_OUT_HINT,
     REPLY_CONTEXT,
     REWRITE_INSTRUCTION,
@@ -122,6 +124,7 @@ def build_prompt(
     target: ReplyTarget | None = None,
     examples: list[tuple[str, str]] | None = None,
     dossiers: list[tuple[str, str]] | None = None,
+    memory: list[tuple[str, str]] | None = None,
 ) -> str:
     parts = [SYSTEM_PROMPT]
     if examples:
@@ -129,7 +132,10 @@ def build_prompt(
         parts.append(f"{EXAMPLES_HEADER}\n{shots}")
     for who, notes in dossiers or []:
         parts.append(DOSSIER_LINE.format(who=who, notes=notes))
-    if settings.TEMPORAL_NOTE and settings.PERSONA_FORMAT == "tagged":
+    if memory:
+        recap = "\n".join(MEMORY_LINE.format(day=day, summary=summary) for day, summary in memory)
+        parts.append(f"{MEMORY_HEADER}\n{recap}")
+    if settings.TEMPORAL_NOTE:
         note = temporal_note(max((m.ts for m in messages if m.ts), default=None), settings.TEMPORAL_TZ)
         if note:
             parts.append(note)

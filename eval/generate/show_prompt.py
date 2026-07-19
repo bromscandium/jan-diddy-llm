@@ -24,7 +24,7 @@ class _Spy:
 
 
 async def _run(name: str) -> None:
-    cases = json.load(open(path("eval", "cases.json")))
+    cases = json.load(open(path("eval", "data", "cases.json")))
     case = next((c for c in cases if c.get("name") == name), cases[0])
     reply_mod.get_provider = lambda: _Spy()
     await reply_mod.generate_reply(GenerateRequest.model_validate(case))

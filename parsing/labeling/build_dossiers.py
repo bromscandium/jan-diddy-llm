@@ -34,6 +34,7 @@ async def _summarize(client: httpx.AsyncClient, name: str, msgs: list[str]) -> s
                     {"role": "user", "content": DOSSIER_USER.format(name=name, msgs=joined)},
                 ],
                 "stream": False,
+                "think": False,
                 "options": {"temperature": 0.3},
             },
         )

@@ -7,6 +7,13 @@ _GIBBERISH = re.compile(r"\S{25,}")
 _MAX_LINES = 2
 _MAX_CHARS = 220
 
+_FENCE = re.compile(r"```[^\n`]*\n?")
+_HTMLTAG = re.compile(r"</?[a-zA-Z][^>]*>")
+_MARKUP = re.compile(r"\*\*|__|`+")
+_TRAILING_DASH = re.compile(r"(?<=\S)\s+[-–—]\s*$")
+_META = re.compile(r"^.*?\bвиконай\s+репліку\s*:\s*", re.IGNORECASE | re.DOTALL)
+_LEAD_PREFIX = re.compile(r"^\s*[^\n:]{1,40}:\s+(?=\S)")
+
 _EMOJI_BASE = (
     "\U0001f300-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff"
     "\U00002b00-\U00002bff\U00002190-\U000021ff\U0001f004\U0001f0cf"
@@ -14,6 +21,24 @@ _EMOJI_BASE = (
 _EMOJI_MOD = "️\U0001f3fb-\U0001f3ff⃣"
 _EMOJI_UNIT = rf"[{_EMOJI_BASE}][{_EMOJI_MOD}]*(?:‍[{_EMOJI_BASE}][{_EMOJI_MOD}]*)*"
 _EMOJI_ONE = re.compile(_EMOJI_UNIT)
+
+
+def _strip_markup(text: str) -> str:
+    text = _FENCE.sub("", text)
+    text = _HTMLTAG.sub("", text)
+    return _MARKUP.sub("", text)
+
+
+def _strip_meta(text: str) -> str:
+    return _META.sub("", text, count=1)
+
+
+def _strip_lead_prefix(text: str) -> str:
+    return _LEAD_PREFIX.sub("", text, count=1)
+
+
+def _strip_trailing_dash(text: str) -> str:
+    return _TRAILING_DASH.sub("", text)
 
 
 def _strip_speaker_line(text: str) -> str:
@@ -35,17 +60,8 @@ def _dedupe_chars(text: str) -> str:
     return re.sub(r"(.)\1{4,}", r"\1\1\1", text)
 
 
-def _one_emoji(text: str) -> str:
-    seen = False
-
-    def repl(m: re.Match) -> str:
-        nonlocal seen
-        if seen:
-            return ""
-        seen = True
-        return m.group()
-
-    return _EMOJI_ONE.sub(repl, text)
+def _strip_emoji(text: str) -> str:
+    return _EMOJI_ONE.sub("", text)
 
 
 def _fix_punct(text: str) -> str:
@@ -63,14 +79,18 @@ def _collapse_spaces(text: str) -> str:
 
 
 _STEPS = [
+    _strip_markup,
+    _strip_meta,
+    _strip_lead_prefix,
     _strip_speaker_line,
     _cut_gibberish,
     _strip_mentions,
     _dedupe_chars,
-    _one_emoji,
+    _strip_emoji,
     _fix_punct,
     _clean_lines,
     _collapse_spaces,
+    _strip_trailing_dash,
 ]
 
 

@@ -7,15 +7,20 @@ class ParsingSettings(BaseConfig):
     DATABASE_URL: str | None = None
     MAX_SEQ_LENGTH: int = 2048
 
-    JUDGE_MODEL: str = "llama3.1:8b"
+    JUDGE_MODEL: str = "qwen2.5:7b"
     JUDGE_LIMIT: int = 0
     JUDGE_FILE: str = "datasets/judged.jsonl"
 
-    DOSSIER_MODEL: str = "llama3.1:8b"
+    DOSSIER_MODEL: str = "gemma4:e4b"
     DOSSIER_MIN_MESSAGES: int = 100
     DOSSIER_RECENT: int = 60
     DOSSIER_MAX_USERS: int = 50
     DOSSIER_MAX_LEN: int = 220
+
+    MEMORY_MODEL: str = "gemma4:e4b"
+    MEMORY_DAY_LIMIT: int = 400
+    MEMORY_MAX_LEN: int = 400
+    MEMORY_NUM_CTX: int = 16384
 
     PREF_MIN_REPLY_LEN: int = 3
 

@@ -48,11 +48,12 @@ async def lifespan(app: FastAPI):
     )
     if settings.DATABASE_URL:
         await init_pool()
-        try:
-            async with connect() as conn:
-                await backfill(conn)
-        except (asyncpg.PostgresError, OSError) as exc:
-            logger.warning(f"startup backfill skipped: {exc!r}")
+        if settings.RAG_ENABLED:
+            try:
+                async with connect() as conn:
+                    await backfill(conn)
+            except (asyncpg.PostgresError, OSError) as exc:
+                logger.warning(f"startup backfill skipped: {exc!r}")
     yield
     await close_pool()
 

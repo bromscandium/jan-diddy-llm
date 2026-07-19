@@ -48,7 +48,7 @@ def main() -> None:
     lines = open(path("datasets", "finetune", "val.jsonl")).read().splitlines()
     stride = max(1, len(lines) // evals.EVAL_N)
     picked = lines[::stride][: evals.EVAL_N]
-    out_path = path("eval", "review.jsonl")
+    out_path = path("eval", "data", "review.jsonl")
     out = open(out_path, "w")
     for i, raw in enumerate(picked):
         row = json.loads(raw)

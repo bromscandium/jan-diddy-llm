@@ -28,6 +28,7 @@ async def _describe(image_b64: str, prompt: str) -> str | None:
             images=[base64.b64encode(clean).decode()],
             keep_alive=settings.VISION_KEEP_ALIVE,
             options={"temperature": settings.VISION_TEMPERATURE},
+            think=False,
         )
         return data.get("response", "").strip() or None
     except (httpx.HTTPError, OSError) as exc:

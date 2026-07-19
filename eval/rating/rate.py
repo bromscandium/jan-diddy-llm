@@ -4,7 +4,7 @@ import os
 from eval._engine import path
 from shared.logger import logger
 
-PATH = path("eval", "review.jsonl")
+PATH = path("eval", "data", "review.jsonl")
 
 
 def _flush(rows: list[dict]) -> None:

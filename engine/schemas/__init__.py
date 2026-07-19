@@ -3,6 +3,7 @@ from engine.schemas.dossier import DossierRefreshRequest
 from engine.schemas.generate import GenerateRequest, GenerateResponse
 from engine.schemas.generation import GenParams
 from engine.schemas.image import ImageRequest, ImageResponse
+from engine.schemas.memory import MemoryRefreshRequest
 from engine.schemas.react import ReactRequest, ReactResponse
 
 __all__ = [
@@ -13,6 +14,7 @@ __all__ = [
     "GenerateResponse",
     "ImageRequest",
     "ImageResponse",
+    "MemoryRefreshRequest",
     "ReactRequest",
     "ReactResponse",
     "ReplyTarget",

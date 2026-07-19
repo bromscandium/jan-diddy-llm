@@ -11,7 +11,7 @@ from shared.logger import logger
 
 
 def _cases(limit: int) -> list[dict]:
-    cases = json.load(open(path("eval", "cases.json")))
+    cases = json.load(open(path("eval", "data", "cases.json")))
     return cases[:limit]
 
 

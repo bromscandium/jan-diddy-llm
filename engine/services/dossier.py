@@ -21,6 +21,7 @@ async def _summarize(name: str, msgs: list[str]) -> str | None:
             {"role": "user", "content": DOSSIER_USER.format(name=name, msgs="\n".join(msgs))},
         ],
         options={"temperature": 0.3},
+        think=False,
     )
     text = data.get("message", {}).get("content", "").strip()
     return text[: parsing.DOSSIER_MAX_LEN] or None

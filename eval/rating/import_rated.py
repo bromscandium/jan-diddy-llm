@@ -12,7 +12,7 @@ async def main() -> None:
     if not serving.DATABASE_URL:
         logger.error("DATABASE_URL not set")
         return
-    review = path("eval", "review.jsonl")
+    review = path("eval", "data", "review.jsonl")
     rows = [json.loads(line) for line in open(review) if line.strip()]
     rated = [r for r in rows if isinstance(r.get("rating"), int) and r["rating"] >= evals.EVAL_MIN_RATING]
     if not rated:

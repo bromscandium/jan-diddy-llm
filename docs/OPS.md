@@ -22,7 +22,7 @@ From the repo root:
 | bot | docker `jan_diddy_bot` | `db:5432` (compose net) |
 | Postgres | docker `jan_diddy_db` (`pgvector/pgvector:pg17`), published `5433:5432` | — |
 | Redis | docker `jan_diddy_redis` | — |
-| Ollama | host (persona model + `bge-m3` + `moondream`) | — |
+| Ollama | host (`gemma4:e4b` — persona + vision + memory + dossiers — and `bge-m3` embeddings; offline judge = `qwen2.5:7b`, pulled only for preference tuning) | — |
 
 Local DB mirrors the cloud (CSV-imported) — see `DATASET.md`. `.env` = cloud, `.env.dev` = local (both gitignored).
 
@@ -44,6 +44,16 @@ Local DB mirrors the cloud (CSV-imported) — see `DATASET.md`. `.env` = cloud, 
 - **VRAM (8 GB)**: training needs the GPU free — stop/unload Ollama + pause the engine before a train run. `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` on all GPU jobs.
 - **Bash tool shell is zsh**: it does NOT word-split unquoted vars (`$PSQL` breaks) and `cd a && b` compounds can abort — prefer absolute paths and one clean command, or put multi-step logic in a `bash script.sh`.
 - **First reply is slow (~15s)**: cold model load; steady-state ~5s (k=2 rerank). Not a bug.
+
+## Behaviour toggles (env)
+- **`REPLY_MODE`** (bot, `off|addressed|all`, default `all`): `addressed` = reply only when the bot is actually addressed (reply-to-bot or @mention), killing spontaneous jump-ins on messages meant for others; `off` mutes replies entirely. Gate lives in `app/persona/orchestrator/flow.py`.
+- **`CAPTION_ENABLED`** (engine, default true): photo/gif captioning via `VISION_MODEL` (`gemma4:e4b`, Ukrainian captions). Off → media stays a bare `[фото]`/`[гіф]` placeholder.
+- **`MEMORY_ENABLED`** (engine, default false): inject per-chat day-summaries (`Про що вже говорили…`) into the prompt; reads `llm.chat_memory`.
+- **`MEMORY_AUTO_REFRESH`** (bot, default true): the nightly memory job — `app/persona/scheduler.py::schedule_memory` runs a backfill on startup and schedules `run_daily` at 00:00 (tz from `bot_settings.TIMEZONE`); calls `POST /v1/memory/refresh`.
+- **`RERANK_CAPTURE`** (engine, default false): append every multi-candidate turn to `datasets/reranker/pending.jsonl` (gitignored PII) for the pairwise reranker flywheel — see `RERANK.md`.
+
+## Chat memory backfill (CLI)
+`python -m parsing.labeling.build_memory [YYYY-MM-DD]` — a thin wrapper over the engine `memory.refresh` service. No date = backfill ALL missing days per `(chat_id, thread_id)` (active days get an LLM summary, empty days a "nothing happened" placeholder); a date = (re)summarize just that day. Needs `DATABASE_URL` + Ollama (`MEMORY_MODEL=gemma4:e4b`). The bot's nightly job does the same over HTTP.
 
 ## CSV export / import (cloud ↔ local)
 - Export cloud → `exports/*.csv`: asyncpg per-table dump (gitignored).

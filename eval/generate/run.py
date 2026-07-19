@@ -17,7 +17,7 @@ def _flags(reply: str) -> str:
 
 
 def main() -> None:
-    cases = json.load(open(path("eval", "cases.json")))
+    cases = json.load(open(path("eval", "data", "cases.json")))
     for case in cases:
         reply = call(
             case["messages"],
